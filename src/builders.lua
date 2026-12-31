@@ -4,7 +4,7 @@ local c, code, copy, n0, get, mul, build, hurt, fly, hover, power = unpack(SL.k)
 -- A constructor in another body. x: the normal one at this tier's price, which keeps its job; u: the roll.
 local function wear(x, u, t)
 	local d, q, own = copy(get(u.body)), u.q / 100, x.customparams
-	local pay = c.fair and q * (u.pow and 1.15 or 1) or 1
+	local pay = c.fair and q * SL.pay(u) or 1
 	local was, flew = n0(d.metalcost), u.mv == "air" and not d.canfly
 	local function slow(m) return m == "air" and 0.6 or 1 end
 	u.metal = SL.nice(n0(x.metalcost) * pay)
@@ -24,7 +24,7 @@ local function wear(x, u, t)
 	cp.techlevel, cp.unitgroup, cp.sl_body = own.techlevel, own.unitgroup, u.body
 	cp.armordef = u.mv == "air" and "vtol" or u.body:find("sub$") and "subs" or "standard"
 	cp.i18n_en_humanname = core.conName(u, t, SL.con[u.body])
-	cp.i18n_en_tooltip = "Builds Tier " .. (t + 1) .. " structures and labs" .. (u.q ~= 100 and ", " .. abs(u.q - 100) .. "% " .. (u.q > 100 and "faster" or "slower") .. " than usual" or "") .. (u.pow and ". Power: " .. SL.PTEXT[u.pow] or "")
+	cp.i18n_en_tooltip = "Builds Tier " .. (t + 1) .. " structures and labs" .. (u.q ~= 100 and ", " .. abs(u.q - 100) .. "% " .. (u.q > 100 and "faster" or "slower") .. " than usual" or "") .. (u.pow and ". Power: " .. SL.ptext(u) or "")
 	d.name = cp.i18n_en_humanname
 	SL.dry(d, u.mv)
 	SL.tidy(d)

@@ -53,6 +53,11 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
       if (u.canfly and true or false) ~= (cp.armordef == "vtol") then bad[#bad + 1] = n .. " counts as " .. tostring(cp.armordef) .. " for anti-air guns" end
       if tostring(u.movementclass):find("HOVER") and (tonumber(u.maxwaterdepth) or 0) >= 1 then bad[#bad + 1] = n .. " hovers but counts as a ship" end
       if not tostring(u.movementclass):find("BOAT") and tostring(cp.restrictions_inclusion):find("_nosea_") then bad[#bad + 1] = n .. " is off the water but tagged as a ship" end
+      if cp.sl_power == "shield" then
+        local s, h = u.weapondefs.slshield.shield, cp.i18n_en_humanname .. " "
+        local size = h:find("Aegis ") and 4 or h:find("Dome ") and 3 or h:find("Guardian ") and 2 or 1
+        if s.radius ~= cp.shield_radius or u.weapondefs.slshield.range ~= s.radius or size == 4 and s.radius < 400 or size == 3 and s.radius < 320 or size == 2 and s.radius < 170 or s.power ~= env.SL.nice(s.power) then bad[#bad + 1] = n .. " bubble " .. s.radius .. " for " .. h end
+      end
       if not cp.i18n_en_tooltip then bad[#bad + 1] = n .. " no description" end
       if u.icontype ~= cp.sl_body then bad[#bad + 1] = n .. ' icon ' .. tostring(u.icontype) end
       if u.canfly and u.movementclass then bad[#bad + 1] = n .. " flies and drives" end
@@ -109,7 +114,7 @@ defs = lua.table_from({m[1]: lua.eval("function() return " + m[2] + " end") for 
 fails = 0
 for i in range(FROM, FROM + N):
     q = random.Random(i); p = lambda a, b, s=1: q.randrange(a, b + 1, s)
-    more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}."
+    more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}."
     code = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' and i == FROM else f"SL1.{p(1,6)}.{p(15,80,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(10,40,5)}.{p(4,12)}.{p(1,3)}.{p(1,3)}.{p(0,31)}.{more}fuzz-{i}"
     e = run(defs, q.random() < 0.5 and code.split(".")[1] != "9", code, *slots)
     if e:

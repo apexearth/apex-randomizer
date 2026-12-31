@@ -6,6 +6,11 @@ local WANT = { 9, 10, 11, 12, 13, 15, 16, 18, 20, 22, 25, 28, 31, 35, 39, 44 }
 local POWERS = { "cloak", "regen", "blast", "jam", "twin", "shove", "learn", "shield", "cluster", "bounce" }
 local PWORD = { cloak = "Ghost", regen = "Healing", blast = "Volatile", jam = "Jammer", twin = "Twin", shove = "Slamming", learn = "Rising", shield = "Shielded", cluster = "Cluster", bounce = "Bouncing" }
 local MWORD = { air = "Flying", hover = "Hover", sea = "Floating" }
+-- Bubbles: personal, wide or a dome; see core.js.
+local BUBBLE, SHIELDWORD = { 1.15, 1.35, 1.6, 1.6 }, { "Shielded", "Guardian", "Dome", "Aegis" }
+local function bubble(n) n = n % 100 return n < 60 and 1 or n < 85 and 2 or 3 end
+function SL.pay(u) return u.pow and BUBBLE[u.bub or 1] or 1 end
+local function pword(u) return u.pow == "shield" and SHIELDWORD[u.bub] or PWORD[u.pow] end
 local SIDES = { "arm", "cor", "leg" }
 local function words(s) local o = {} for w in s:gmatch("%S+") do o[#o + 1] = w end return o end
 local S1 = words("rusty brave loud tiny angry lucky sleepy golden feral crooked salty wobbly dusty cosmic humble jolly mighty nimble polite rowdy silent spicy stubborn velvet wicked zesty frosty grumpy hollow itchy jumpy kindly")
@@ -40,7 +45,7 @@ function core.decode(s)
 	for d in s:gsub("^SL1%.", ""):gmatch("(%d+)%.") do n[#n + 1] = tonumber(d) end
 	local b = n[11]
 	return { n = n, tiers = n[1], power = n[2], weapons = n[3], moves = n[4], powers = n[5], spread = n[6], size = n[7] * 10, per = n[8], labs = n[9], factions = n[10],
-		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, seed = seed ~= "surprise" and seed or nil }
+		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, shields = n[14] or 0, seed = seed ~= "surprise" and seed or nil }
 end
 
 function core.encode(c) return "SL1." .. table.concat(c.n, ".") .. "." .. c.seed end
@@ -52,13 +57,14 @@ local function stats(c, u)
 	local q = sqrt(L)
 	local flew, fell = u.mv == "air" and b.mv ~= "air", u.mv ~= "air" and b.mv == "air"
 	u.flew, u.fell, u.q = flew, fell, q
-	u.metal = max(10, nice(b.m * k * (c.fair and L * (u.pow and 1.15 or 1) or 1)))
+	u.metal = max(10, nice(b.m * k * (c.fair and L * SL.pay(u) or 1)))
 	local n = b.m * k / g.m
 	if n > 4 then n = 4 + (n - 4) * 0.3 end
 	-- Cheap units get more for their metal than dear ones; see core.js.
 	local function less(x, p) return x < 1 and x ^ p or x end
 	u.ownk = less(k, 0.75) * q
 	u.gunk = g == b and u.ownk or less(n, 0.75) * q
+	if u.bub == 4 then u.gunk, u.ownk = u.gunk / 4, u.ownk / 4 end
 	u.hpk = less(k, 0.9) * q * (flew and 0.6 or fell and 1.6 or 1)
 	u.spk = (flew and 2 or fell and 0.4 or u.mv == "hover" and b.mv ~= "hover" and 1.2 or 1)
 end
@@ -120,11 +126,13 @@ local function unit(c, base, key, p0, pool, boats, guns, wet, used)
 		end)
 		pow = list[r("kind") % #list + 1]
 	end
-	local u = { key = key, body = body, gun = gun, mv = mv, S = SIZES[pick.s], k = pick.k, pow = pow, luck = (r("l1") % 101 + r("l2") % 101 - 100) * c.spread, hue = r("hue") % 360 }
+	local bub = pow == "shield" and bubble(r("bub")) or nil
+	if gun.w ~= "Bomb" and r("aegis") % 100 < c.shields then pow, bub = "shield", 4 end
+	local u = { key = key, body = body, gun = gun, mv = mv, S = SIZES[pick.s], k = pick.k, pow = pow, luck = (r("l1") % 101 + r("l2") % 101 - 100) * c.spread, hue = r("hue") % 360, bub = bub }
 	stats(c, u)
 	local s = u.S
 	local n = { s >= 300 and "Titan" or s >= 175 and "Mighty" or s >= 130 and "Heavy" or s <= 60 and "Flimsy" or s <= 80 and "Light" or nil }
-	n[#n + 1] = PWORD[pow]
+	n[#n + 1] = pword(u)
 	if mv ~= body.mv then n[#n + 1] = MWORD[mv] end
 	if gun ~= body then n[#n + 1] = gun.aa == 1 and "Flak" or gun.w end
 	n[#n + 1] = body.n
@@ -174,7 +182,7 @@ function core.builder(c, f, t, l, own, list)
 		local mv = u.mv
 		u.q = QUICK[r("quick") % 8 + 1]
 		if mv ~= "air" and r("move") % 100 < 35 then u.mv = (mv == "hover" or r("how") % 3 < 2) and "air" or "hover"; u.moved = true end
-		if r("pow") % 100 < 35 then u.pow = CONPOW[r("kind") % 4 + 1] end
+		if r("pow") % 100 < 35 then u.pow = CONPOW[r("kind") % 4 + 1]; u.bub = u.pow == "shield" and bubble(r("bub")) or nil end
 	end
 	u.odd = u.body ~= own or u.q ~= 100 or u.pow or u.mv ~= u.was
 	local T, have, by, mine, menu = t < 1 and 1 or 2, {}, {}, {}, {}
@@ -205,7 +213,7 @@ end
 function core.conName(u, t, name)
 	local w = name:gsub("^Legion ", ""):gsub("^Advanced ", "")
 	local n = { "Tier " .. (t + 1), u.q > 150 and "Hasty" or u.q > 110 and "Quick" or u.q < 80 and "Lazy" or nil }
-	n[#n + 1] = PWORD[u.pow]
+	n[#n + 1] = pword(u)
 	if u.moved then n[#n + 1] = MWORD[u.mv] end
 	n[#n + 1] = w:find("Constr") and w or w .. " Builder"
 	return table.concat(n, " ")

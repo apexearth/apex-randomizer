@@ -8,6 +8,9 @@ const SPREADW = [9, 10, 11, 12, 13, 15, 16, 18, 20, 22, 25, 28, 31, 35, 39, 44];
 export const POWERS = ['cloak', 'regen', 'blast', 'jam', 'twin', 'shove', 'learn', 'shield', 'cluster', 'bounce'];
 // Every lab by side, tier (basic, advanced, gantry) and place.
 export const LABS = { arm: [['armlab', 'armvp', 'armhp', 'armsy'], ['armalab', 'armavp', 'armaap', 'armasy'], ['armshltx']], cor: [['corlab', 'corvp', 'corhp', 'corsy'], ['coralab', 'coravp', 'coraap', 'corasy'], ['corgant']], leg: [['leglab', 'legvp', 'leghp', 'legsy'], ['legalab', 'legavp', 'legaap', 'legadvshipyard'], ['leggant']] };
+// Bubbles: personal, wide enough for neighbours, or a dome over a group. Any other power costs the same as a personal one.
+// The last kind is a shield carrier: a quarter of its gun, and the strongest bubble.
+const BUBBLE = [1.15, 1.35, 1.6, 1.6], bubble = n => n % 100 < 60 ? 0 : n % 100 < 85 ? 1 : 2, SHIELDWORD = ['Shielded', 'Guardian', 'Dome', 'Aegis'];
 const QUICK = [60, 75, 90, 100, 115, 130, 160, 200], CONPOW = ['cloak', 'regen', 'jam', 'shield'];
 const S1 = 'rusty brave loud tiny angry lucky sleepy golden feral crooked salty wobbly dusty cosmic humble jolly mighty nimble polite rowdy silent spicy stubborn velvet wicked zesty frosty grumpy hollow itchy jumpy kindly'.split(' ');
 const S2 = 'otter tick bulldog comet pawn toaster walrus turnip hornet anvil goose kettle badger cactus dagger ember falcon goblin hammer igloo jackal kraken lantern mango noodle oyster pickle quarry rocket saddle teapot vulture'.split(' ');
@@ -15,7 +18,7 @@ const NA = 'Rust Glass Thunder Velvet Iron Cinder Hollow Copper Midnight Salt Em
 const NB = 'Choir Legion Foundry Syndicate Herd Orchard Armada Union Parade Swarm Court Garrison Circus Pact Engine Brigade'.split(' ');
 const MOVEWORD = { air: 'Flying', hover: 'Hover', sea: 'Floating' };
 const POWERWORD = { cloak: 'Ghost', regen: 'Healing', blast: 'Volatile', jam: 'Jammer', twin: 'Twin', shove: 'Slamming', learn: 'Rising', shield: 'Shielded', cluster: 'Cluster', bounce: 'Bouncing' };
-export const DEFAULTS = { seed: '', tiers: 4, power: 4, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true, menus: 30, builders: 30 };
+export const DEFAULTS = { seed: '', tiers: 4, power: 4, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true, menus: 30, builders: 30, shields: 5 };
 
 const div = (a, b) => (a - a % b) / b;
 // Prices and health a person would have picked: 87, 435, 1230, 23400.
@@ -83,21 +86,23 @@ export function makeCore(CAT) {
       const list = POWERS.filter(p => p === 'cluster' || p === 'bounce' ? gun.w === 'Cannon' : p === 'twin' ? gun.w !== 'Beam' && gun.w !== 'Flame' && gun.w !== 'Bomb' : p === 'shove' ? gun.w !== 'Stun' && gun.w !== 'Beam' : true);
       pow = list[r('kind') % list.length];
     }
+    let bub = pow === 'shield' ? bubble(r('bub')) : 0;
+    if (gun.w !== 'Bomb' && r('aegis') % 100 < c.shields) { pow = 'shield'; bub = 3; }
     const luck = (r('l1') % 101 + r('l2') % 101 - 100) * c.spread;                 // -10000..10000
-    return Object.assign({ key, body, gun, mv, S: SIZES[pick.s], k: pick.k, pow, luck, hue: r('hue') % 360, beached }, stats(c, body, gun, mv, pick.k, pow, luck, +key.split('.')[1] === c.tiers - 1));
+    return Object.assign({ key, body, gun, mv, S: SIZES[pick.s], k: pick.k, pow, bub, luck, hue: r('hue') % 360, beached }, stats(c, body, gun, mv, pick.k, pow, luck, +key.split('.')[1] === c.tiers - 1, bub));
   }
 
   // Cheap units get more damage and health for each metal than dear ones: across the normal game, at equal range, damage grows
   // with price^0.75 and health with price^0.9. Shrinking a unit in a straight line would leave it too weak for a cheap tier.
   const less = (k, p) => k < 1 ? k ** p : k;
-  function stats(c, body, gun, mv, k100, pow, luck, last) {
+  function stats(c, body, gun, mv, k100, pow, luck, last, bub) {
     const k = k100 / 100, L = luck >= 0 ? 1 + luck / 8000 : 1 / (1 - luck / 8000), q = Math.sqrt(L);
     const flew = mv === 'air' && body.mv !== 'air', fell = mv !== 'air' && body.mv === 'air';
-    const metal = Math.max(10, nice(body.m * k * (c.fair ? L * (pow ? 1.15 : 1) : 1)));
+    const metal = Math.max(10, nice(body.m * k * (c.fair ? L * (pow ? BUBBLE[bub] : 1) : 1)));
     // A borrowed gun hits as hard as its old owner's would at this price.
     let g = gun === body ? k : body.m * k / gun.m;
     if (gun !== body && g > 4) g = 4 + (g - 4) * 0.3;   // big bodies get less out of a small gun
-    g = less(g, 0.75);
+    g = less(g, 0.75) * (bub === 3 ? 0.25 : 1);
     let hp = nice(body.hp * less(k, 0.9) * q * (flew ? 0.6 : fell ? 1.6 : 1));
     if (pow === 'learn' && last) hp = nice(hp * 1.25);
     const dps = gun.dps * g * q * (pow === 'twin' ? 1.3 : 1);
@@ -131,18 +136,19 @@ export function makeCore(CAT) {
   function builder(cfg, f, t, l, side) {
     const c = Object.assign({}, DEFAULTS, cfg), st = hash(hash([1, 2, 3, 4], c.seed), 'con' + [f, t, l].join('.')), r = k => num(hash(st, k));
     const wet = l === c.labs, own = WY[LY[LABS[side][Math.min(t, 1)][wet ? 3 : l]].con], from = x => c.mix ? c.legion || c.factions > 2 || !x.id.startsWith('leg') : x.id.startsWith(['arm', 'cor', 'leg'][f]);
-    let body = own, mv = own.mv, q = 100, pow = '';
+    let body = own, mv = own.mv, q = 100, pow = '', bub = 0;
     if (r('odd') % 100 < c.builders) {
       const pool = W.filter(b => from(b) && (b.mv === 'sea') === wet);
       if (own.mv !== 'air') { body = pool[r('body') % pool.length]; mv = body.mv; }   // jet flames go by name, so planes keep their body
       q = QUICK[r('quick') % 8];
       if (mv !== 'air' && r('move') % 100 < 35) mv = mv === 'hover' || r('how') % 3 < 2 ? 'air' : 'hover';
       if (r('pow') % 100 < 35) pow = CONPOW[r('kind') % 4];
+      if (pow === 'shield') bub = bubble(r('bub'));
     }
     const odd = body !== own || q !== 100 || pow !== '' || mv !== own.mv, m = t > 1 ? 2 ** (t - 1) : 1, slow = v => v === 'air' ? 0.6 : 1;
-    const pay = m * (c.fair ? q / 100 * (pow ? 1.15 : 1) : 1), metal = nice(own.m * pay);
+    const pay = m * (c.fair ? q / 100 * (pow ? BUBBLE[bub] : 1) : 1), metal = nice(own.m * pay);
     const flew = mv === 'air' && body.mv !== 'air';
-    const u = { t, l, wet, own, body, mv, q, pow, odd, metal, energy: nice(own.e * pay), wt: Math.max(5, Math.round(own.wt * m * q / 100 * slow(mv) / slow(own.mv))),
+    const u = { t, l, wet, own, body, mv, q, pow, bub, odd, metal, energy: nice(own.e * pay), wt: Math.max(5, Math.round(own.wt * m * q / 100 * slow(mv) / slow(own.mv))),
       hp: odd ? nice(body.hp * (metal / body.m) ** 0.9 * (flew ? 0.5 : 1)) : nice(own.hp * m), sp: Math.round(body.sp * (flew ? 2 : mv === 'hover' && body.mv !== 'hover' ? 1.2 : 1)) };
     // Its menu. What everyone needs stays; the rest may turn into something else from any faction or tier.
     const T = t < 1 ? 1 : 2, list = own.builds.map(x => BY[x]), have = new Set(own.builds);
@@ -162,12 +168,12 @@ export function makeCore(CAT) {
     const n = u.t > 1 || u.odd ? 'Tier ' + (u.t + 1) + ' ' : '';
     if (!u.odd) return n + u.own.n;
     const w = u.body.n.replace(/^Legion /, '').replace(/^Advanced /, '');
-    return n + [u.q > 150 ? 'Hasty' : u.q > 110 ? 'Quick' : u.q < 80 ? 'Lazy' : '', POWERWORD[u.pow], u.mv !== u.body.mv ? MOVEWORD[u.mv] : '', /Constr/.test(w) ? w : w + ' Builder'].filter(Boolean).join(' ');
+    return n + [u.q > 150 ? 'Hasty' : u.q > 110 ? 'Quick' : u.q < 80 ? 'Lazy' : '', u.pow === 'shield' ? SHIELDWORD[u.bub] : POWERWORD[u.pow], u.mv !== u.body.mv ? MOVEWORD[u.mv] : '', /Constr/.test(w) ? w : w + ' Builder'].filter(Boolean).join(' ');
   }
 
   function name(u) {
     const s = u.S, sw = s >= 300 ? 'Titan' : s >= 175 ? 'Mighty' : s >= 130 ? 'Heavy' : s <= 60 ? 'Flimsy' : s <= 80 ? 'Light' : '';
-    return [sw, POWERWORD[u.pow], u.mv !== u.body.mv ? MOVEWORD[u.mv] : '', u.gun !== u.body ? (u.gun.aa ? 'Flak' : u.gun.w) : '', u.body.n].filter(Boolean).join(' ');
+    return [sw, u.pow === 'shield' ? SHIELDWORD[u.bub] : POWERWORD[u.pow], u.mv !== u.body.mv ? MOVEWORD[u.mv] : '', u.gun !== u.body ? (u.gun.aa ? 'Flak' : u.gun.w) : '', u.body.n].filter(Boolean).join(' ');
   }
 
   // Typical share of each oddity for a setup, averaged over many seeds.
@@ -185,10 +191,10 @@ export function makeCore(CAT) {
 
 const bits = c => (c.mix ? 1 : 0) + (c.fair ? 2 : 0) + (c.water ? 4 : 0) + (c.color ? 8 : 0) + (c.legion || c.factions > 2 ? 16 : 0);
 export const cleanSeed = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
-export const encode = c => ['SL1', c.tiers, Math.round(c.power * 10), c.weapons, c.moves, c.powers, c.spread, Math.round(c.size * 10), c.per, c.labs, c.factions, bits(c), ...(c.menus || c.builders ? [c.menus, c.builders] : []), cleanSeed(c.seed) || 'surprise'].join('.');
+export const encode = c => ['SL1', c.tiers, Math.round(c.power * 10), c.weapons, c.moves, c.powers, c.spread, Math.round(c.size * 10), c.per, c.labs, c.factions, bits(c), ...(c.menus || c.builders || c.shields ? [c.menus, c.builders, c.shields] : []), cleanSeed(c.seed) || 'surprise'].join('.');
 export function decode(s) {
-  const m = String(s).match(/SL1((?:\.\d+){11}(?:\.\d+\.\d+(?=\.))?)\.([a-z0-9-]+)/); if (!m) return null;
+  const m = String(s).match(/SL1((?:\.\d+){11}(?:\.\d+\.\d+\.\d+(?=\.))?)\.([a-z0-9-]+)/); if (!m) return null;
   const n = m[1].slice(1).split('.').map(Number), cl = (x, a, b) => Math.max(a, Math.min(b, x));
-  return { tiers: cl(n[0], 1, 6), power: cl(n[1], 15, 80) / 10, weapons: cl(n[2], 0, 100), moves: cl(n[3], 0, 100), powers: cl(n[4], 0, 100), spread: cl(n[5], 0, 100), size: cl(n[6], 10, 40) / 10, per: cl(n[7], 4, 12), labs: cl(n[8], 1, 3), factions: cl(n[9], 1, 3), mix: !!(n[10] & 1), fair: !!(n[10] & 2), water: !!(n[10] & 4), color: !!(n[10] & 8), legion: !!(n[10] & 16) || n[9] > 2, menus: cl(n[11] || 0, 0, 100), builders: cl(n[12] || 0, 0, 100), seed: m[2] === 'surprise' ? '' : m[2] };
+  return { tiers: cl(n[0], 1, 6), power: cl(n[1], 15, 80) / 10, weapons: cl(n[2], 0, 100), moves: cl(n[3], 0, 100), powers: cl(n[4], 0, 100), spread: cl(n[5], 0, 100), size: cl(n[6], 10, 40) / 10, per: cl(n[7], 4, 12), labs: cl(n[8], 1, 3), factions: cl(n[9], 1, 3), mix: !!(n[10] & 1), fair: !!(n[10] & 2), water: !!(n[10] & 4), color: !!(n[10] & 8), legion: !!(n[10] & 16) || n[9] > 2, menus: cl(n[11] || 0, 0, 100), builders: cl(n[12] || 0, 0, 100), shields: cl(n[13] || 0, 0, 100), seed: m[2] === 'surprise' ? '' : m[2] };
 }
 export const WORDS = { S1, S2 };

@@ -70,7 +70,8 @@ function power.shield(d, u)
 	local r = max(n0(d.footprintx, 2), n0(d.footprintz, 2)) * 9
 	for x in tostring(d.collisionvolumescales or ""):gmatch("[%d%.]+") do r = max(r, n0(x) * 0.62) end
 	r = floor(max(50, min(220, r + 12)))
-	local hp = SL.nice(d.health * 0.5 + 100)
+	r = u.bub == 4 and max(400, r + 150) or u.bub == 3 and max(320, r + 120) or u.bub == 2 and max(170, r + 60) or r
+	local hp = SL.nice((d.health * 0.5 + 100) * (u.bub == 4 and 3 or u.bub == 3 and 1.6 or u.bub == 2 and 1.25 or 1))
 	d.weapondefs.slshield = { name = "Bubble", weapontype = "Shield", range = r, damage = { default = 100 }, shield = {
 		alpha = 0.25, force = 2.5, intercepttype = 511, power = hp, powerregen = hp / 25, powerregenenergy = 0, energyupkeep = 0, radius = r, repulser = false, smart = true, startingpower = hp, visible = true, visiblerepulse = false, visiblehitframes = 70, badcolor = { 1, 0.2, 0.2, 0.2 }, goodcolor = { 0.2, 1, 0.2, 0.17 } } }
 	local n = 0
@@ -179,7 +180,7 @@ local function build(u, t)
 	cp.i18n_en_humanname, cp.sl_key, cp.sl_body = u.name, u.key, b.id
 	-- The game knows aircraft and submarines by a list of names, and anti-air guns do next to nothing to any other name.
 	cp.armordef = u.mv == "air" and "vtol" or u.mv == "sea" and b.sub and "subs" or "standard"
-	cp.i18n_en_tooltip = (u.mv == "air" and "Flies" or u.mv == "hover" and "Hovers" or u.mv == "sea" and "Sails" or "Ground") .. ", " .. (u.gun.aa == 1 and "anti-air" or u.gun.w:lower()) .. (u.gun ~= b and " from " .. u.gun.n or "") .. (u.pow and ". Power: " .. SL.PTEXT[u.pow] or "")
+	cp.i18n_en_tooltip = (u.mv == "air" and "Flies" or u.mv == "hover" and "Hovers" or u.mv == "sea" and "Sails" or "Ground") .. ", " .. (u.gun.aa == 1 and "anti-air" or u.gun.w:lower()) .. (u.gun ~= b and " from " .. u.gun.n or "") .. (u.pow and ". Power: " .. SL.ptext(u) or "")
 	d.name = u.name
 	SL.dry(d, u.mv)
 	SL.tidy(d)
@@ -187,4 +188,5 @@ local function build(u, t)
 end
 
 SL.PTEXT = { cloak = "cloaks", regen = "heals itself", blast = "huge death blast", jam = "jams radar", twin = "double shots", shove = "knocks things back", learn = "grows into a next-tier unit after destroying about twice its cost", shield = "carries a shield", cluster = "shells split", bounce = "shells bounce" }
+function SL.ptext(u) return u.bub == 4 and "shield carrier: a weak gun, and a strong dome over the whole group" or u.bub == 3 and "a dome that shields a whole group" or u.bub == 2 and "a wide shield that covers its neighbours" or SL.PTEXT[u.pow] end
 SL.k = { c, code, copy, n0, get, mul, build, hurt, fly, hover, power }
