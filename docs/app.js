@@ -1,7 +1,7 @@
-import { makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=68e5c212';
+import { makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=bb5e4617';
 const SITE = 'https://apexearth.github.io/apex-randomizer/#';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const [CAT, SLOTS] = await Promise.all(['catalog.json?v=68e5c212', 'slots.json?v=68e5c212'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
+const [CAT, SLOTS] = await Promise.all(['catalog.json?v=bb5e4617', 'slots.json?v=bb5e4617'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
   .catch(() => { $('title').textContent = 'The unit list did not load'; $('intro').textContent = 'Check your connection and reload the page.'; throw new Error('data'); });
 const core = makeCore(CAT), LAB = Object.fromEntries(CAT.labs.map(l => [l.id, l])), X = Object.fromEntries(CAT.extra.map(l => [l.id, l]));
 
@@ -42,7 +42,7 @@ function sentence() {
     say('labs', ' with ', NUM[c.labs] + (c.labs > 1 ? ' labs' : ' lab')) + ' a tier,', say('per', ' ', c.per + ' units') + ' in each,', say('water', ' and ', c.water ? 'a shipyard too' : 'no ships', '.')].join('');
 }
 
-const lines = () => { const L = [['Line 1: your setup', `!bset tweakdefs ${btoa(`SL_SETUP = "${encode(c)}"`)}`], ...SLOTS.map((s, i) => [`Line ${i + 2}: the mod, part ${i + 1} of ${SLOTS.length}`, `!bset tweakdefs${i + 1} ${s}`])]; if (c.legion || c.factions > 2) L.push([`Line ${L.length + 1}: turns Legion on, whose units are in the mix`, '!bset experimentallegionfaction 1']); return L; };
+const lines = () => { const L = [['Line 1: your setup', `!bset tweakdefs ${btoa(`SL_SETUP = "${encode(c)}"`).replace(/=+$/, '')}`], ...SLOTS.map((s, i) => [`Line ${i + 2}: the mod, part ${i + 1} of ${SLOTS.length}`, `!bset tweakdefs${i + 1} ${s}`])]; if (c.legion || c.factions > 2) L.push([`Line ${L.length + 1}: turns Legion on, whose units are in the mix`, '!bset experimentallegionfaction 1']); return L; };
 const APEX = 'https://github.com/apexearth/bar-ai/releases/latest';
 // The lobby greets everyone who joins with this; $$ starts a new line.
 const welcome = () => ['Welcome! This lobby plays Apex Randomizer: the labs build newly invented units' + (c.seed ? '.' : ', different every game.'), (c.seed ? 'See every unit in this game: ' : 'See what you might get: ') + SITE + encode(c), 'Want computer opponents? We recommend the Apex AI, which works out what each new unit is good for. Only the host installs it: ' + APEX];

@@ -30,7 +30,7 @@ def engines_running():
 def slots(files):
     opts = {}
     for i, f in enumerate(files):
-        code = base64.b64encode(Path(f).read_bytes()).decode()
+        code = base64.urlsafe_b64encode(Path(f).read_bytes()).decode().rstrip("=")
         assert len(code) < SLOT_LIMIT, f"{f}: {len(code)} characters, over the lobby limit"
         opts["tweakdefs" + (str(i) if i else "")] = code
     return opts

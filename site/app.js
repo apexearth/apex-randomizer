@@ -42,7 +42,7 @@ function sentence() {
     say('labs', ' with ', NUM[c.labs] + (c.labs > 1 ? ' labs' : ' lab')) + ' a tier,', say('per', ' ', c.per + ' units') + ' in each,', say('water', ' and ', c.water ? 'a shipyard too' : 'no ships', '.')].join('');
 }
 
-const lines = () => { const L = [['Line 1: your setup', `!bset tweakdefs ${btoa(`SL_SETUP = "${encode(c)}"`)}`], ...SLOTS.map((s, i) => [`Line ${i + 2}: the mod, part ${i + 1} of ${SLOTS.length}`, `!bset tweakdefs${i + 1} ${s}`])]; if (c.legion || c.factions > 2) L.push([`Line ${L.length + 1}: turns Legion on, whose units are in the mix`, '!bset experimentallegionfaction 1']); return L; };
+const lines = () => { const L = [['Line 1: your setup', `!bset tweakdefs ${btoa(`SL_SETUP = "${encode(c)}"`).replace(/=+$/, '')}`], ...SLOTS.map((s, i) => [`Line ${i + 2}: the mod, part ${i + 1} of ${SLOTS.length}`, `!bset tweakdefs${i + 1} ${s}`])]; if (c.legion || c.factions > 2) L.push([`Line ${L.length + 1}: turns Legion on, whose units are in the mix`, '!bset experimentallegionfaction 1']); return L; };
 const APEX = 'https://github.com/apexearth/bar-ai/releases/latest';
 // The lobby greets everyone who joins with this; $$ starts a new line.
 const welcome = () => ['Welcome! This lobby plays Apex Randomizer: the labs build newly invented units' + (c.seed ? '.' : ', different every game.'), (c.seed ? 'See every unit in this game: ' : 'See what you might get: ') + SITE + encode(c), 'Want computer opponents? We recommend the Apex AI, which works out what each new unit is good for. Only the host installs it: ' + APEX];

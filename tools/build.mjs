@@ -24,7 +24,8 @@ SL.raw = "${rows}"
 `;
 if (/["\\\n]/.test(rows)) throw new Error('unsafe name in catalog');
 const slots = [data, squeeze(rd('src/core.lua')), squeeze(rd('src/units.lua')), squeeze(rd('src/labs.lua'))];
-const b64 = s => Buffer.from(s, 'utf8').toString('base64');
+// The lobby host accepts only A-Z a-z 0-9 - _ here, so no padding.
+const b64 = s => Buffer.from(s, 'utf8').toString('base64url');
 fs.mkdirSync(path.join(R, 'dist'), { recursive: true });
 slots.forEach((s, i) => { const n = b64(s).length; console.log(`slot ${i + 1}: ${n} characters`); if (n >= LIMIT) throw new Error('over the lobby limit'); fs.writeFileSync(path.join(R, `dist/slot${i + 1}.lua`), s); });
 fs.writeFileSync(path.join(R, 'dist/slots.json'), JSON.stringify(slots.map(b64)));
