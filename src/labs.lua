@@ -43,7 +43,7 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 						if not UnitDefs[con] then
 							local x = copy(get(o))
 							local m = 2 ^ (t - 1)
-							mul(x, "workertime", m); mul(x, "metalcost", m); mul(x, "energycost", m); mul(x, "buildtime", m); mul(x, "health", m)
+							mul(x, "workertime", m); mul(x, "metalcost", m); mul(x, "energycost", m); mul(x, "buildtime", m); mul(x, "health", m); SL.tidy(x)
 							x.customparams.i18n_en_humanname = "Tier " .. (t + 1) .. " " .. (SL.con[o] or "Constructor")
 							x.customparams.i18n_en_tooltip = "Builds Tier " .. (t + 1) .. " structures and labs"
 							UnitDefs[con] = x
@@ -68,7 +68,7 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 					price = slot[2]
 					if slot[1].pow == "learn" then
 						local cp = x.customparams
-						if t < c.tiers - 1 then cp.sl_next = l .. "." .. i else x.health = x.health * 1.25 end
+						if t < c.tiers - 1 then cp.sl_next = l .. "." .. i else x.health = SL.nice(x.health * 1.25) end
 					end
 					slot.names = slot.names or {}
 					slot.names[side] = un
@@ -99,7 +99,7 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 		for t = 0, c.tiers - 1 do for _, x in ipairs(cons[t]) do if next(get(x[2]).buildoptions or {}) then rebuild(x[1], x[2], t, t + 1) end end end
 		local com = UnitDefs[side .. "com"].customparams
 		com.sl_code = code
-		com.i18n_en_tooltip = "Seed " .. c.seed .. ". See every unit: " .. SL.SITE .. code
+		com.i18n_en_tooltip = "This game's seed is " .. c.seed
 	end
 end
 -- Put the units in last, so nothing above copies a changed one.

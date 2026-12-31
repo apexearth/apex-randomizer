@@ -6,11 +6,11 @@
 <title>Apex Randomizer: a unit randomizer for Beyond All Reason</title>
 <meta name="description" content="Every lab builds new, invented units, different every game. Set it up, paste it into your lobby, play.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
-<link rel="stylesheet" href="style.css?v=bb5e4617">
+<link rel="stylesheet" href="style.css?v=ae56bd25">
 </head>
 <body>
 <header>
-  <h1>Apex Randomizer <a class="ver" href="https://github.com/apexearth/apex-randomizer">v0.1.1</a></h1>
+  <h1>Apex Randomizer <a class="ver" href="https://github.com/apexearth/apex-randomizer">v0.1.2</a></h1>
   <div class="bar">
     <label for="seed">Seed</label>
     <input id="seed" class="txt" placeholder="Surprise me" autocomplete="off" spellcheck="false" maxlength="32">
@@ -47,7 +47,7 @@
       <div class="chat" id="welcome" role="group" aria-label="The welcome message"></div>
       <p><button class="btn" data-do="copyWelcome">Copy welcome message</button></p>
       <h3>Once the game starts, everyone can learn the seed</h3>
-      <p>Select your commander and its description shows the seed and the link to this page. Nobody needs to install anything for that. If one player has the helper below, the game also posts the seed and a link to this page in all chat, which shows up in the lobby too.</p>
+      <p>Select your commander and its description shows the seed. Type it into the Seed box on this page, with the same setup, to see every unit. Nobody needs to install anything for that. If one player has the helper below, the game also posts the seed and a link to this page in all chat, which shows up in the lobby too.</p>
       <div class="chat" role="group" aria-label="Example of the chat message"><b>Apex Randomizer:</b> this game’s seed is <b id="demoSeed"></b><br>Every unit: <a id="demoLink" href="#"></a></div>
       <h3>Optional helper</h3>
       <p>It only posts that chat message, and one player having it is enough. Everything else works without it. Put the file in <code>LuaUI/Widgets</code> in your Beyond All Reason data folder, then turn on “Apex Randomizer” in the widget list (F11).</p>
@@ -58,6 +58,6 @@
 <div id="tip" role="tooltip" hidden></div>
 <div id="live" aria-live="polite" class="sr"></div>
 <footer>A fan project for <a href="https://www.beyondallreason.info/">Beyond All Reason</a>. Unit pictures belong to the game. The idea of a pasted unit randomizer comes from <a href="https://bazilio91.github.io/beyond-all-random/">Beyond All Random</a>.</footer>
-<script type="module" src="app.js?v=bb5e4617"></script>
+<script type="module" src="app.js?v=ae56bd25"></script>
 </body>
 </html>

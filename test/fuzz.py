@@ -25,6 +25,15 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
     if not ok then return e end
   end
   -- What must hold in every game.
+  -- Energy for each point of damage, by weapon type and range: nobody may pay far more than the dearest such gun of the normal game.
+  local function dear(w, least)
+    local top = 0; for _, v in pairs(w.damage or {}) do top = math.max(top, tonumber(v) or 0) end
+    local e = tonumber(w.energypershot) or 0
+    if e < least or (w.customparams or {}).carried_unit or top < 5 then return 0 end
+    return e / top / math.max(1, tonumber(w.burst) or 1) / math.max(1, tonumber(w.projectiles) or 1)
+  end
+  local most = {}
+  for _, f in pairs(defs) do for _, w in pairs(fix(f()).weapondefs or {}) do local k = tostring(w.name) .. "|" .. tostring(w.weapontype); most[k] = math.max(most[k] or 0, dear(w, 0)) end end
   local U, bad = env.UnitDefs, {}
   for n, u in pairs(U) do
     local cp = u.customparams or {}
@@ -37,6 +46,9 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
         if ref and not (ref:sub(1, #n + 1) == n .. '_' and u.weapondefs[ref:sub(#n + 2)]) then bad[#bad + 1] = n .. ' split shot ' .. ref end
       end
       if (' JETS '):find(' ' .. n .. ' ', 1, true) and cp.sl_body ~= n then bad[#bad + 1] = n .. ' has the flames of another body' end
+      for _, k in ipairs({ "metalcost", "health", "energycost", "buildtime" }) do if tonumber(u[k]) ~= env.SL.nice(tonumber(u[k])) then bad[#bad + 1] = n .. " " .. k .. " not round " .. u[k] end end
+      if tonumber(u.speed) >= 10 and tonumber(u.speed) % 1 ~= 0 then bad[#bad + 1] = n .. " speed " .. u.speed end
+      for wn, w in pairs(u.weapondefs) do local k = tostring(w.name) .. "|" .. tostring(w.weapontype); if most[k] and dear(w, 5) > most[k] * 1.45 + 0.02 then bad[#bad + 1] = n .. " " .. wn .. " pays " .. dear(w, 5) .. " energy a damage, normally " .. most[k] end end
       if not cp.i18n_en_tooltip then bad[#bad + 1] = n .. " no description" end
       if u.icontype ~= cp.sl_body then bad[#bad + 1] = n .. ' icon ' .. tostring(u.icontype) end
       if u.canfly and u.movementclass then bad[#bad + 1] = n .. " flies and drives" end

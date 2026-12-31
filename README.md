@@ -5,7 +5,8 @@
 A seeded unit randomizer for Beyond All Reason. Every lab builds new, invented units: known bodies with other
 units' guns, other ways of moving, more or less strength than usual, and special powers. Constructors and buildings stay normal.
 The page in `docs/` sets it up; the lobby gets a few pasted `!bset tweakdefs…` lines. Nothing to install.
-The commander's description shows the seed and link. The optional widget only posts them in chat.
+The commander's description shows the seed. Links in it can't be clicked, so the link goes in the lobby's welcome message.
+The optional widget only posts seed and link in chat.
 Units are never drawn bigger or smaller: lobby settings carry no model files, and the shader's size setting can only be
 set by code on each player's computer. Everything has to look right with nothing installed.
 

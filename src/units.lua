@@ -11,7 +11,6 @@ if c.legion and not UnitDefs.legcom then
 end
 code = core.encode(c)
 Spring.Echo("[Apex Randomizer] " .. code)
-SL.SITE = "apexearth.github.io/apex-randomizer/#"
 
 local function copy(t) if type(t) ~= "table" then return t end local o = {} for k, v in pairs(t) do o[k] = copy(v) end return o end
 local function n0(v, d) return tonumber(v) or d or 0 end
@@ -26,7 +25,12 @@ local function get(id)
 	return orig[id]
 end
 local function mul(t, k, m) if t[k] then t[k] = n0(t[k]) * m end end
-local function hurt(w, m) if w.damage then for k, v in pairs(w.damage) do w.damage[k] = n0(v) * m end end end
+-- A shot costs energy in step with what it does, so a gun is as thrifty on its new owner as it was on the old one.
+local function hurt(w, m, pay)
+	if w.damage then for k, v in pairs(w.damage) do w.damage[k] = n0(v) * m end end
+	if (w.customparams or {}).carried_unit then return end   -- the price of a drone, and drones stay as they are
+	mul(w, "energypershot", pay or m); mul(w, "metalpershot", pay or m)
+end
 
 local AIR = { "airstrafe", "hoverattack", "cruisealtitude", "wingdrag", "wingangle", "maxaileron", "maxelevator", "maxrudder", "maxbank", "maxpitch", "speedtofront", "turnradius", "usesmoothmesh", "attackrunlength", "mygravity", "frontospeed", "crashdrag", "loadingradius", "airhoverfactor" }
 local WATER = { "floater", "waterline", "minwaterdepth", "sonardistance", "sonardistancejam", "cansubmerge" }
@@ -59,13 +63,13 @@ function power.cloak(d, u) d.cancloak, d.cloakcost, d.cloakcostmoving, d.mincloa
 function power.regen(d) d.autoheal, d.idleautoheal, d.idletime = d.health / 60, d.health / 40, 150 end
 function power.blast(d, u, p, t) d.explodeas = BLAST[min(4, t + 1)]; d.selfdestructas = d.explodeas end
 function power.jam(d) d.radardistancejam, d.stealth, d.sonarstealth, d.activatewhenbuilt = 450, true, true, true end
-function power.twin(d, u, w) w.projectiles = n0(w.projectiles, 1) * 2; w.sprayangle = n0(w.sprayangle) + 500; hurt(w, 0.65) end
+function power.twin(d, u, w) w.projectiles = n0(w.projectiles, 1) * 2; w.sprayangle = n0(w.sprayangle) + 500; hurt(w, 0.65, 1.3) end
 function power.shove(d, u, w) w.impulsefactor, w.impulseboost, w.cratermult = 2.5, 1, 0 end
 function power.shield(d, u)
 	local r = max(n0(d.footprintx, 2), n0(d.footprintz, 2)) * 9
 	for x in tostring(d.collisionvolumescales or ""):gmatch("[%d%.]+") do r = max(r, n0(x) * 0.62) end
 	r = floor(max(50, min(220, r + 12)))
-	local hp = floor(d.health * 0.5) + 100
+	local hp = SL.nice(d.health * 0.5 + 100)
 	d.weapondefs.slshield = { name = "Bubble", weapontype = "Shield", range = r, damage = { default = 100 }, shield = {
 		alpha = 0.25, force = 2.5, intercepttype = 511, power = hp, powerregen = hp / 25, powerregenenergy = 0, energyupkeep = 0, radius = r, repulser = false, smart = true, startingpower = hp, visible = true, visiblerepulse = false, visiblehitframes = 70, badcolor = { 1, 0.2, 0.2, 0.2 }, goodcolor = { 0.2, 1, 0.2, 0.17 } } }
 	local n = 0
@@ -78,7 +82,7 @@ function power.cluster(d, u, w)
 	d.weapondefs.slfrag = { name = "Fragment", weapontype = "Cannon", areaofeffect = 40, craterareaofeffect = 0, cratermult = 0, craterboost = 0, edgeeffectiveness = 0.3, explosiongenerator = "custom:genericshellexplosion-small", range = 90, reloadtime = 1, weaponvelocity = 240, turret = true, size = 2, impulsefactor = 0.12, noselfdamage = true, collidefriendly = false, avoidfriendly = false, soundhit = "xplosml3", damage = copy(w.damage) }
 	hurt(d.weapondefs.slfrag, 0.22)
 	w.customparams.cluster_def, w.customparams.cluster_number = "slfrag", 5
-	hurt(w, 0.75)
+	hurt(w, 0.75, 1)
 end
 function power.bounce(d, u, w) w.groundbounce, w.numbounce, w.bouncerebound, w.bounceslip = true, 3, 0.7, 0.9; w.weapontimer = nil end
 function power.learn() end
@@ -103,12 +107,22 @@ local function splitshot(w, from, d, m)
 	end
 end
 
+local function near(x) return x < 1 and floor(x * 100 + 0.5) / 100 or x < 10 and floor(x * 10 + 0.5) / 10 or floor(x + 0.5) end
+-- No fractions where a player reads the number.
+function SL.tidy(d)
+	for _, k in ipairs({ "metalcost", "energycost", "buildtime", "health" }) do if d[k] then d[k] = SL.nice(n0(d[k])) end end
+	for _, k in ipairs({ "speed", "mass", "workertime", "autoheal", "idleautoheal", "sightdistance" }) do if d[k] then d[k] = near(n0(d[k])) end end
+	for _, k in ipairs({ "energyupkeep", "energymake", "energystorage", "metalmake", "metalstorage", "cloakcost", "cloakcostmoving" }) do if d[k] then d[k] = near(n0(d[k])) end end
+	for _, w in pairs(d.weapondefs or {}) do for _, k in ipairs({ "energypershot", "metalpershot" }) do if w[k] then w[k] = near(n0(w[k])) end end for k, v in pairs(w.damage or {}) do if n0(v) > 0.01 then w.damage[k] = near(n0(v)) end end end
+end
+
 local function build(u, t)
 	local b = u.body
 	local d, k = copy(get(b.id)), u.k / 100
 	local cp = d.customparams
 	d.metalcost = u.metal
-	mul(d, "energycost", k); mul(d, "buildtime", k); mul(d, "health", u.hpk); mul(d, "speed", u.spk); mul(d, "mass", k)
+	mul(d, "energycost", k); mul(d, "buildtime", k); mul(d, "health", u.hpk); d.health = SL.nice(d.health); mul(d, "speed", u.spk); mul(d, "mass", k)
+	for _, x in ipairs({ "energyupkeep", "energymake", "energystorage", "metalmake", "metalstorage", "cloakcost", "cloakcostmoving" }) do mul(d, x, k) end
 	d.maxthisunit = nil
 	local main = b.slots[1]
 	-- Every gun on it keeps its share, then the main one is swapped if another was drawn.
@@ -156,6 +170,7 @@ local function build(u, t)
 	cp.i18n_en_humanname, cp.sl_key, cp.sl_body = u.name, u.key, b.id
 	cp.i18n_en_tooltip = (u.mv == "air" and "Flies" or u.mv == "hover" and "Hovers" or u.mv == "sea" and "Sails" or "Ground") .. ", " .. (u.gun.aa == 1 and "anti-air" or u.gun.w:lower()) .. (u.gun ~= b and " from " .. u.gun.n or "") .. (u.pow and ". Power: " .. SL.PTEXT[u.pow] or "")
 	d.name = u.name
+	SL.tidy(d)
 	return d
 end
 

@@ -15,6 +15,8 @@ const POWERWORD = { cloak: 'Ghost', regen: 'Healing', blast: 'Volatile', jam: 'J
 export const DEFAULTS = { seed: '', tiers: 4, power: 4, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true };
 
 const div = (a, b) => (a - a % b) / b;
+// Prices and health a person would have picked: 87, 435, 1230, 23400.
+const nice = v => { const x = Math.round(v), s = x < 100 ? 1 : x < 1000 ? 5 : x < 10000 ? 10 : 100; return Math.round(x / s) * s; };
 // Four small counters stirred by each letter.
 export function hash(st, str) {
   let [a, b, c, d] = st;
@@ -85,15 +87,16 @@ export function makeCore(CAT) {
   function stats(c, body, gun, mv, k100, pow, luck, last) {
     const k = k100 / 100, L = luck >= 0 ? 1 + luck / 8000 : 1 / (1 - luck / 8000), q = Math.sqrt(L);
     const flew = mv === 'air' && body.mv !== 'air', fell = mv !== 'air' && body.mv === 'air';
-    const metal = Math.max(10, Math.round(body.m * k * (c.fair ? L * (pow ? 1.15 : 1) : 1)));
+    const metal = Math.max(10, nice(body.m * k * (c.fair ? L * (pow ? 1.15 : 1) : 1)));
     // A borrowed gun hits as hard as its old owner's would at this price.
     let g = gun === body ? k : body.m * k / gun.m;
     if (gun !== body && g > 4) g = 4 + (g - 4) * 0.3;   // big bodies get less out of a small gun
-    const hp = Math.round(body.hp * k * q * (flew ? 0.6 : fell ? 1.6 : 1) * (pow === 'learn' && last ? 1.25 : 1));
+    let hp = nice(body.hp * k * q * (flew ? 0.6 : fell ? 1.6 : 1));
+    if (pow === 'learn' && last) hp = nice(hp * 1.25);
     const dps = gun.dps * g * q * (pow === 'twin' ? 1.3 : 1);
     const sp = body.sp * (flew ? 2 : fell ? 0.4 : mv === 'hover' && body.mv !== 'hover' ? 1.2 : 1);
     const sp2 = gun.w === 'Bomb' && gun !== body ? Math.max(150, sp) : sp;
-    return { metal, hp, dps: Math.round(dps * 10) / 10, sp: Math.round(sp2 * 10) / 10, rng: gun.r, gunk: g * q, q, L };
+    return { metal, hp, dps: Math.round(dps * 10) / 10, sp: sp2 < 10 ? Math.round(sp2 * 10) / 10 : Math.round(sp2), rng: gun.r, gunk: g * q, q, L };
   }
 
   function roll(cfg) {

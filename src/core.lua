@@ -13,6 +13,13 @@ local S2 = words("otter tick bulldog comet pawn toaster walrus turnip hornet anv
 
 local function div(a, b) return (a - a % b) / b end
 local function round(x) return floor(x + 0.5) end
+-- Prices and health a person would have picked: 87, 435, 1230, 23400.
+local function nice(x)
+	x = round(x)
+	local s = x < 100 and 1 or x < 1000 and 5 or x < 10000 and 10 or 100
+	return round(x / s) * s
+end
+SL.nice = nice
 local function hash(st, s)
 	local a, b, c, d = st[1], st[2], st[3], st[4]
 	for i = 1, #s + 4 do
@@ -45,7 +52,7 @@ local function stats(c, u)
 	local q = sqrt(L)
 	local flew, fell = u.mv == "air" and b.mv ~= "air", u.mv ~= "air" and b.mv == "air"
 	u.flew, u.fell, u.q = flew, fell, q
-	u.metal = max(10, round(b.m * k * (c.fair and L * (u.pow and 1.15 or 1) or 1)))
+	u.metal = max(10, nice(b.m * k * (c.fair and L * (u.pow and 1.15 or 1) or 1)))
 	local n = b.m * k / g.m
 	if n > 4 then n = 4 + (n - 4) * 0.3 end
 	u.gunk = (g == b and k or n) * q

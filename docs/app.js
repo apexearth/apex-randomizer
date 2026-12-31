@@ -1,7 +1,7 @@
-import { makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=bb5e4617';
+import { makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=ae56bd25';
 const SITE = 'https://apexearth.github.io/apex-randomizer/#';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const [CAT, SLOTS] = await Promise.all(['catalog.json?v=bb5e4617', 'slots.json?v=bb5e4617'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
+const [CAT, SLOTS] = await Promise.all(['catalog.json?v=ae56bd25', 'slots.json?v=ae56bd25'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
   .catch(() => { $('title').textContent = 'The unit list did not load'; $('intro').textContent = 'Check your connection and reload the page.'; throw new Error('data'); });
 const core = makeCore(CAT), LAB = Object.fromEntries(CAT.labs.map(l => [l.id, l])), X = Object.fromEntries(CAT.extra.map(l => [l.id, l]));
 
@@ -45,7 +45,7 @@ function sentence() {
 const lines = () => { const L = [['Line 1: your setup', `!bset tweakdefs ${btoa(`SL_SETUP = "${encode(c)}"`).replace(/=+$/, '')}`], ...SLOTS.map((s, i) => [`Line ${i + 2}: the mod, part ${i + 1} of ${SLOTS.length}`, `!bset tweakdefs${i + 1} ${s}`])]; if (c.legion || c.factions > 2) L.push([`Line ${L.length + 1}: turns Legion on, whose units are in the mix`, '!bset experimentallegionfaction 1']); return L; };
 const APEX = 'https://github.com/apexearth/bar-ai/releases/latest';
 // The lobby greets everyone who joins with this; $$ starts a new line.
-const welcome = () => ['Welcome! This lobby plays Apex Randomizer: the labs build newly invented units' + (c.seed ? '.' : ', different every game.'), (c.seed ? 'See every unit in this game: ' : 'See what you might get: ') + SITE + encode(c), 'Want computer opponents? We recommend the Apex AI, which works out what each new unit is good for. Only the host installs it: ' + APEX];
+const welcome = () => ['Welcome! This lobby plays Apex Randomizer: the labs build newly invented units' + (c.seed ? '.' : ', different every game.'), (c.seed ? 'See every unit in this game: ' : 'Your commander’s description shows the seed. Type it in here to see every unit: ') + SITE + encode(c), 'Want computer opponents? We recommend the Apex AI, which works out what each new unit is good for. Only the host installs it: ' + APEX];
 const LABS = { arm: [['armlab', 'armvp', 'armhp', 'armsy'], ['armalab', 'armavp', 'armaap', 'armasy'], ['armshltx']], cor: [['corlab', 'corvp', 'corhp', 'corsy'], ['coralab', 'coravp', 'coraap', 'corasy'], ['corgant']], leg: [['leglab', 'legvp', 'leghp', 'legsy'], ['legalab', 'legavp', 'legaap', 'legadvshipyard'], ['leggant']] };
 const labPic = (side, t, l, wet) => LAB[(LABS[side][t] || [])[wet ? 3 : l] || (wet ? LABS[side][1][3] : LABS[side][2][0])]?.i ?? 0;
 
