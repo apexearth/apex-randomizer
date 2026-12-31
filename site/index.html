@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Apex Randomizer: a unit randomizer for Beyond All Reason</title>
+<meta name="description" content="Every lab builds new, invented units, different every game. Set it up, paste it into your lobby, play.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Apex Randomizer <a class="ver" href="https://github.com/apexearth/apex-randomizer">vVERSION</a></h1>
+  <div class="bar">
+    <label for="seed">Seed</label>
+    <input id="seed" class="txt" placeholder="Surprise me" autocomplete="off" spellcheck="false" maxlength="32">
+    <button class="btn" data-do="newSeed" id="newSeed">Pick a seed</button>
+    <span id="seedMore" hidden><button class="btn" data-do="undo" id="undo">Last seed</button> <button class="btn" data-do="hide">Back to a surprise</button></span>
+    <button class="btn" data-do="copyLink" id="copyLink">Copy link</button>
+    <a class="btn hot" href="#play" data-do="toPlay">Play this</a>
+  </div>
+</header>
+<section class="words" aria-label="Your game in words">
+  <div class="line"><b>Start from</b><span id="presets" class="line"></span></div>
+  <div class="line" id="savedLine" hidden><b>Saved games</b><span id="saved" class="line"></span></div>
+  <p id="sentence"></p>
+</section>
+<div class="cols">
+  <aside id="controls" aria-label="Settings"></aside>
+  <main id="main">
+    <section>
+      <div class="head"><div><h2 id="title"></h2><p id="intro"></p></div>
+        <button class="btn" data-do="other" id="other">Show other maybes</button><button class="btn" data-do="save" id="save" hidden>Save this game</button></div>
+      <b>On average, with this setup</b>
+      <div id="facts"></div>
+    </section>
+    <div id="facs" role="group" aria-label="Faction"></div>
+    <div id="tree"></div>
+    <section id="play">
+      <h2>Play it</h2>
+      <p>Nobody has to install anything. In the lobby, the host or boss copies each of these lines, pastes it into the lobby chat and sends it. Line 1 is your setup. The others are the mod itself and never change, so next time you only need line 1.</p>
+      <ol id="lines"></ol>
+      <p>Playing offline or hosting it yourself: open the options, find <b>Tweak Defs</b> in the cheats tab, and paste the text after the setting’s name. If your lobby doesn’t show the numbered boxes, use a lobby with chat commands.</p>
+      <details><summary>Turn it off again</summary><p>Send these, one at a time:</p><pre id="off"></pre></details>
+      <h3>Welcome your players</h3>
+      <p>Paste this into the lobby chat too, and everyone who joins is told what they are about to play. The host or boss can send it.</p>
+      <div class="chat" id="welcome" role="group" aria-label="The welcome message"></div>
+      <p><button class="btn" data-do="copyWelcome">Copy welcome message</button></p>
+      <h3>Once the game starts, everyone can learn the seed</h3>
+      <p>Select your commander and its description shows the seed and the link to this page. Nobody needs to install anything for that. If one player has the helper below, the game also posts the seed and a link to this page in all chat, which shows up in the lobby too.</p>
+      <div class="chat" role="group" aria-label="Example of the chat message"><b>Apex Randomizer:</b> this game’s seed is <b id="demoSeed"></b><br>Every unit: <a id="demoLink" href="#"></a></div>
+      <h3>Optional helper</h3>
+      <p>It only posts that chat message, and one player having it is enough. Everything else works without it. Put the file in <code>LuaUI/Widgets</code> in your Beyond All Reason data folder, then turn on “Apex Randomizer” in the widget list (F11).</p>
+      <a class="btn" href="apex_randomizer.lua" download>Download the helper</a>
+    </section>
+  </main>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="live" aria-live="polite" class="sr"></div>
+<footer>A fan project for <a href="https://www.beyondallreason.info/">Beyond All Reason</a>. Unit pictures belong to the game. The idea of a pasted unit randomizer comes from <a href="https://bazilio91.github.io/beyond-all-random/">Beyond All Random</a>.</footer>
+<script type="module" src="app.js"></script>
+</body>
+</html>

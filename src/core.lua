@@ -1,0 +1,148 @@
+-- The roll, same as core.js. Whole numbers below 2^23 for every choice: this Lua has 24-bit numbers.
+local floor, sqrt, min, max, abs = math.floor, math.sqrt, math.min, math.max, math.abs
+local SIZES = { 50, 60, 70, 80, 90, 100, 115, 130, 150, 175, 200, 250, 300, 350, 400 }
+local CUBE = { 13, 22, 34, 51, 73, 100, 152, 220, 338, 536, 800, 1563, 2700, 4288, 6400 }
+local WANT = { 9, 10, 11, 12, 13, 15, 16, 18, 20, 22, 25, 28, 31, 35, 39, 44 }
+local POWERS = { "cloak", "regen", "blast", "jam", "twin", "shove", "learn", "shield", "cluster", "bounce" }
+local PWORD = { cloak = "Ghost", regen = "Healing", blast = "Volatile", jam = "Jammer", twin = "Twin", shove = "Slamming", learn = "Rising", shield = "Shielded", cluster = "Cluster", bounce = "Bouncing" }
+local MWORD = { air = "Flying", hover = "Hover", sea = "Floating" }
+local SIDES = { "arm", "cor", "leg" }
+local function words(s) local o = {} for w in s:gmatch("%S+") do o[#o + 1] = w end return o end
+local S1 = words("rusty brave loud tiny angry lucky sleepy golden feral crooked salty wobbly dusty cosmic humble jolly mighty nimble polite rowdy silent spicy stubborn velvet wicked zesty frosty grumpy hollow itchy jumpy kindly")
+local S2 = words("otter tick bulldog comet pawn toaster walrus turnip hornet anvil goose kettle badger cactus dagger ember falcon goblin hammer igloo jackal kraken lantern mango noodle oyster pickle quarry rocket saddle teapot vulture")
+
+local function div(a, b) return (a - a % b) / b end
+local function round(x) return floor(x + 0.5) end
+local function hash(st, s)
+	local a, b, c, d = st[1], st[2], st[3], st[4]
+	for i = 1, #s + 4 do
+		local ch = s:byte(i) or 7
+		a = (a * 33 + ch + d) % 2039; b = (b * 37 + a + ch) % 2029; c = (c * 41 + b) % 2027; d = (d * 43 + c + 1) % 2017
+	end
+	return { a, b, c, d }
+end
+local function num(st) return st[1] * 2039 + st[2] end
+local function filter(t, f) local o = {} for i = 1, #t do if f(t[i]) then o[#o + 1] = t[i] end end return o end
+
+local core = {}
+function core.newSeed() return S1[math.random(1, 32)] .. "-" .. S2[math.random(1, 32)] .. "-" .. math.random(100, 999) end
+
+function core.decode(s)
+	local n = {}
+	local seed = s:match("([a-z0-9%-]+)$")
+	for d in s:gsub("^SL1%.", ""):gmatch("(%d+)%.") do n[#n + 1] = tonumber(d) end
+	local b = n[11]
+	return { n = n, tiers = n[1], power = n[2], weapons = n[3], moves = n[4], powers = n[5], spread = n[6], size = n[7] * 10, per = n[8], labs = n[9], factions = n[10],
+		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, seed = seed ~= "surprise" and seed or nil }
+end
+
+function core.encode(c) return "SL1." .. table.concat(c.n, ".") .. "." .. c.seed end
+
+local function stats(c, u)
+	local b, g = u.body, u.gun
+	local k, x = u.k / 100, u.luck
+	local L = x >= 0 and 1 + x / 8000 or 1 / (1 - x / 8000)
+	local q = sqrt(L)
+	local flew, fell = u.mv == "air" and b.mv ~= "air", u.mv ~= "air" and b.mv == "air"
+	u.flew, u.fell, u.q = flew, fell, q
+	u.metal = max(10, round(b.m * k * (c.fair and L * (u.pow and 1.15 or 1) or 1)))
+	local n = b.m * k / g.m
+	if n > 4 then n = 4 + (n - 4) * 0.3 end
+	u.gunk = (g == b and k or n) * q
+	u.hpk = k * q * (flew and 0.6 or fell and 1.6 or 1)
+	u.spk = (flew and 2 or fell and 0.4 or u.mv == "hover" and b.mv ~= "hover" and 1.2 or 1)
+end
+
+local function unit(c, base, key, p0, pool, boats, guns, wet, used)
+	local st = hash(base, key)
+	local function r(k) return num(hash(st, k)) end
+	local beached = false
+	if not wet and #boats > 0 and r("boat") % 1000 < c.moves * 3 then beached = true; pool = boats end
+	local want = div(p0 * WANT[r("want") % 16 + 1], 20)
+	local top = c.size
+	local lo = max(50, div(10000, top))
+	local fit, near, best = {}, {}, 0
+	for i = 1, #pool do
+		local b = pool[i]
+		local need = min(100000, max(5, div(want * 20, b.m) * 5))
+		local s
+		for j = 1, 15 do if SIZES[j] >= lo and SIZES[j] <= top then s = j; if CUBE[j] * 6 >= need * 5 then break end end end
+		local k = CUBE[s]
+		if k * 3 >= need * 2 and k * 2 <= need * 3 then fit[#fit + 1] = { b = b, s = s, k = k }
+		else
+			local d = need > k and div(need * 10, k) or div(k * 10, need)
+			near[#near + 1] = { b = b, s = s, k = need, d = d }
+			if best == 0 or d < best then best = d end
+		end
+	end
+	if #fit == 0 then fit = filter(near, function(x) return x.d * 2 <= best * 3 end) end
+	local plain = filter(fit, function(x) return x.k == 100 end)
+	if #plain > 0 and r("odd") % 100 >= div(top * 2, 5) - 30 then fit = plain end
+	local pick
+	for i = 0, 3 do
+		local x = fit[r("body" .. i) % #fit + 1]
+		if not pick or (used[x.b.id] or 0) < (used[pick.b.id] or 0) then pick = x end
+		if not used[pick.b.id] then break end
+	end
+	local body = pick.b
+	used[body.id] = (used[body.id] or 0) + 1
+	local gun = body
+	if not body.na and r("gun") % 100 < c.weapons then
+		local wild = r("wild") % 100 < c.weapons
+		local cand = filter(guns, function(g) return g.w ~= body.w and (wild or (g.aa == body.aa and abs(g.r - body.r) < 160)) end)
+		if #cand > 0 then gun = cand[r("which") % #cand + 1] end
+	end
+	local mv = body.mv
+	if beached or r("move") % 100 < c.moves then
+		local x = r("how") % 3
+		mv = body.mv == "air" and "hover" or (body.mv == "hover" or x < 2) and "air" or "hover"
+	end
+	if gun.w == "Bomb" then mv = "air" end
+	if gun.w == "Torpedo" and mv ~= "sea" then gun = body; if gun.w == "Torpedo" then mv = body.mv end end
+	if body.sub and mv == "sea" then gun = body end
+	local pow
+	if r("pow") % 100 < c.powers then
+		local w = gun.w
+		local list = filter(POWERS, function(p)
+			if p == "cluster" or p == "bounce" then return w == "Cannon" elseif p == "twin" then return w ~= "Beam" and w ~= "Flame" and w ~= "Bomb"
+			elseif p == "shove" then return w ~= "Stun" and w ~= "Beam" end
+			return true
+		end)
+		pow = list[r("kind") % #list + 1]
+	end
+	local u = { key = key, body = body, gun = gun, mv = mv, S = SIZES[pick.s], k = pick.k, pow = pow, luck = (r("l1") % 101 + r("l2") % 101 - 100) * c.spread, hue = r("hue") % 360 }
+	stats(c, u)
+	local s = u.S
+	local n = { s >= 300 and "Titan" or s >= 175 and "Mighty" or s >= 130 and "Heavy" or s <= 60 and "Flimsy" or s <= 80 and "Light" or nil }
+	n[#n + 1] = PWORD[pow]
+	if mv ~= body.mv then n[#n + 1] = MWORD[mv] end
+	if gun ~= body then n[#n + 1] = gun.aa == 1 and "Flak" or gun.w end
+	n[#n + 1] = body.n
+	u.name = table.concat(n, " ")
+	return u
+end
+
+-- Calls each(f, t, l, i, unit) for every slot.
+function core.roll(c, U, each)
+	local base = hash({ 1, 2, 3, 4 }, c.seed)
+	for f = 0, c.factions - 1 do
+		local side = not c.mix and SIDES[f + 1]
+		local function of(test) return filter(U, function(u) return test(u) and (side and u.id:sub(1, 3) == side or not side and (c.legion or u.id:sub(1, 3) ~= "leg")) end) end
+		local land = of(function(u) return u.mv ~= "sea" and u.w ~= "Torpedo" end)
+		local sea = of(function(u) return u.mv == "sea" end)
+		local boats = of(function(u) return u.mv == "sea" and u.w ~= "Torpedo" end)
+		local guns = of(function(u) return u.g and u.w ~= "Torpedo" end)
+		local wetguns = of(function(u) return u.g and u.mv == "sea" end)
+		local used, p = {}, 130
+		for t = 0, c.tiers - 1 do
+			for l = 0, c.labs - 1 + (c.water and 1 or 0) do
+				local wet = l == c.labs
+				for i = 0, c.per - 1 do
+					each(f, t, l, i, unit(c, base, f .. "." .. t .. "." .. l .. "." .. i, p, wet and sea or land, boats, wet and wetguns or guns, wet, used), p)
+				end
+			end
+			p = min(100000, div(p * c.power, 10))
+		end
+	end
+end
+SL.core = core

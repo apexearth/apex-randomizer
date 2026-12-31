@@ -1,0 +1,145 @@
+// The roll. src/core.lua is the same thing for the game, and test/same.mjs compares the two.
+// The game's Lua has 24-bit numbers, so every choice uses whole numbers below 2^23. Only stats use fractions.
+// How far a body can be moved out of its own class: the grade, and what it does to price and strength (percent).
+// Units are never drawn bigger or smaller: that needs a program on every player's computer.
+export const SIZES = [50, 60, 70, 80, 90, 100, 115, 130, 150, 175, 200, 250, 300, 350, 400];
+const CUBE = [13, 22, 34, 51, 73, 100, 152, 220, 338, 536, 800, 1563, 2700, 4288, 6400];
+const SPREADW = [9, 10, 11, 12, 13, 15, 16, 18, 20, 22, 25, 28, 31, 35, 39, 44];
+export const POWERS = ['cloak', 'regen', 'blast', 'jam', 'twin', 'shove', 'learn', 'shield', 'cluster', 'bounce'];
+const S1 = 'rusty brave loud tiny angry lucky sleepy golden feral crooked salty wobbly dusty cosmic humble jolly mighty nimble polite rowdy silent spicy stubborn velvet wicked zesty frosty grumpy hollow itchy jumpy kindly'.split(' ');
+const S2 = 'otter tick bulldog comet pawn toaster walrus turnip hornet anvil goose kettle badger cactus dagger ember falcon goblin hammer igloo jackal kraken lantern mango noodle oyster pickle quarry rocket saddle teapot vulture'.split(' ');
+const NA = 'Rust Glass Thunder Velvet Iron Cinder Hollow Copper Midnight Salt Ember Static Granite Feral Quiet Crooked'.split(' ');
+const NB = 'Choir Legion Foundry Syndicate Herd Orchard Armada Union Parade Swarm Court Garrison Circus Pact Engine Brigade'.split(' ');
+const MOVEWORD = { air: 'Flying', hover: 'Hover', sea: 'Floating' };
+const POWERWORD = { cloak: 'Ghost', regen: 'Healing', blast: 'Volatile', jam: 'Jammer', twin: 'Twin', shove: 'Slamming', learn: 'Rising', shield: 'Shielded', cluster: 'Cluster', bounce: 'Bouncing' };
+export const DEFAULTS = { seed: '', tiers: 4, power: 4, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true };
+
+const div = (a, b) => (a - a % b) / b;
+// Four small counters stirred by each letter.
+export function hash(st, str) {
+  let [a, b, c, d] = st;
+  for (let i = 0; i < str.length + 4; i++) {
+    const ch = i < str.length ? str.charCodeAt(i) : 7;
+    a = (a * 33 + ch + d) % 2039; b = (b * 37 + a + ch) % 2029; c = (c * 41 + b) % 2027; d = (d * 43 + c + 1) % 2017;
+  }
+  return [a, b, c, d];
+}
+const num = st => st[0] * 2039 + st[1];
+
+export const newSeed = (rnd = Math.random) => { const p = n => Math.floor(rnd() * n); return S1[p(32)] + '-' + S2[p(32)] + '-' + (100 + p(900)); };
+
+export function makeCore(CAT) {
+  const U = CAT.units;
+  const boats = u => u.mv === 'sea';
+  const usable = U.filter(u => !boats(u) && u.w !== 'Torpedo'), yard = U.filter(boats), dry = yard.filter(u => u.w !== 'Torpedo');
+  const guns = U.filter(u => u.gun && u.w !== 'Torpedo'), wetguns = U.filter(u => u.gun && boats(u));
+  const of = (list, side, c) => list.filter(u => side ? u.id.startsWith(side) : c.legion || c.factions > 2 || !u.id.startsWith('leg'));
+
+  function prices(c) { const out = []; let p = 130; for (let t = 0; t < c.tiers; t++) { out.push(p); p = Math.min(100000, div(p * Math.round(c.power * 10), 10)); } return out; }
+
+  function unit(c, base, key, p0, pool, boatPool, gunPool, wet, used) {
+    const st = hash(base, key), r = k => num(hash(st, k));
+    let beached = false;
+    if (!wet && boatPool.length && r('boat') % 1000 < c.moves * 3) { beached = true; pool = boatPool; }
+    const want = div(p0 * SPREADW[r('want') % 16], 20);
+    const max = Math.round(c.size * 100), lo = Math.max(50, div(10000, max));
+    let fit = [], near = [], best = 0;
+    for (const b of pool) {
+      const need = Math.min(100000, Math.max(5, div(want * 20, b.m) * 5));
+      let s = -1;
+      for (let i = 0; i < 15; i++) if (SIZES[i] >= lo && SIZES[i] <= max) { s = i; if (CUBE[i] * 6 >= need * 5) break; }
+      const k = CUBE[s];
+      if (k * 3 >= need * 2 && k * 2 <= need * 3) fit.push({ b, s, k });
+      else { const d = need > k ? div(need * 10, k) : div(k * 10, need); near.push({ b, s, k: need, d }); if (!best || d < best) best = d; }
+    }
+    if (!fit.length) fit = near.filter(x => x.d * 2 <= best * 3);
+    // Bodies that suit this price as they are come first, unless the setting asks for odd ones.
+    const plain = fit.filter(x => x.k === 100);
+    if (plain.length && r('odd') % 100 >= div(max * 2, 5) - 30) fit = plain;
+    let pick = null;
+    for (let i = 0; i < 4; i++) { const x = fit[r('body' + i) % fit.length]; if (!pick || (used[x.b.id] || 0) < (used[pick.b.id] || 0)) pick = x; if (!used[pick.b.id]) break; }
+    const body = pick.b; used[body.id] = (used[body.id] || 0) + 1;
+    let gun = body;
+    if (!body.na && r('gun') % 100 < c.weapons) {   // na: no aiming script, so only its own bombs work
+      const wild = r('wild') % 100 < c.weapons;
+      const cand = gunPool.filter(g => g.w !== body.w && (wild ? true : g.aa === body.aa && Math.abs(g.r - body.r) < 160));
+      if (cand.length) gun = cand[r('which') % cand.length];
+    }
+    let mv = body.mv;
+    if (beached || r('move') % 100 < c.moves) {
+      const x = r('how') % 3;
+      mv = body.mv === 'air' ? 'hover' : body.mv === 'hover' || x < 2 ? 'air' : 'hover';
+    }
+    if (gun.w === 'Bomb') mv = 'air';
+    if (gun.w === 'Torpedo' && mv !== 'sea') { if (gun !== body) gun = body; if (gun.w === 'Torpedo') mv = body.mv; }
+    if (body.sub && mv === 'sea') gun = body;      // surface guns do not fire under water
+    let pow = '';
+    if (r('pow') % 100 < c.powers) {
+      const list = POWERS.filter(p => p === 'cluster' || p === 'bounce' ? gun.w === 'Cannon' : p === 'twin' ? gun.w !== 'Beam' && gun.w !== 'Flame' && gun.w !== 'Bomb' : p === 'shove' ? gun.w !== 'Stun' && gun.w !== 'Beam' : true);
+      pow = list[r('kind') % list.length];
+    }
+    const luck = (r('l1') % 101 + r('l2') % 101 - 100) * c.spread;                 // -10000..10000
+    return Object.assign({ key, body, gun, mv, S: SIZES[pick.s], k: pick.k, pow, luck, hue: r('hue') % 360, beached }, stats(c, body, gun, mv, pick.k, pow, luck, +key.split('.')[1] === c.tiers - 1));
+  }
+
+  function stats(c, body, gun, mv, k100, pow, luck, last) {
+    const k = k100 / 100, L = luck >= 0 ? 1 + luck / 8000 : 1 / (1 - luck / 8000), q = Math.sqrt(L);
+    const flew = mv === 'air' && body.mv !== 'air', fell = mv !== 'air' && body.mv === 'air';
+    const metal = Math.max(10, Math.round(body.m * k * (c.fair ? L * (pow ? 1.15 : 1) : 1)));
+    // A borrowed gun hits as hard as its old owner's would at this price.
+    let g = gun === body ? k : body.m * k / gun.m;
+    if (gun !== body && g > 4) g = 4 + (g - 4) * 0.3;   // big bodies get less out of a small gun
+    const hp = Math.round(body.hp * k * q * (flew ? 0.6 : fell ? 1.6 : 1) * (pow === 'learn' && last ? 1.25 : 1));
+    const dps = gun.dps * g * q * (pow === 'twin' ? 1.3 : 1);
+    const sp = body.sp * (flew ? 2 : fell ? 0.4 : mv === 'hover' && body.mv !== 'hover' ? 1.2 : 1);
+    const sp2 = gun.w === 'Bomb' && gun !== body ? Math.max(150, sp) : sp;
+    return { metal, hp, dps: Math.round(dps * 10) / 10, sp: Math.round(sp2 * 10) / 10, rng: gun.r, gunk: g * q, q, L };
+  }
+
+  function roll(cfg) {
+    const c = Object.assign({}, DEFAULTS, cfg), base = hash([1, 2, 3, 4], c.seed), P = prices(c), fs = [];
+    for (let f = 0; f < c.factions; f++) {
+      const side = c.mix ? '' : ['arm', 'cor', 'leg'][f], used = {}, tiers = [];
+      const land = of(usable, side, c), sea = of(yard, side, c), b = of(dry, side, c), gl = of(guns, side, c), gw = of(wetguns, side, c);
+      const n1 = num(hash(base, 'fa' + f)) % 16, n2 = num(hash(base, 'fb' + f)) % 16;
+      for (let t = 0; t < c.tiers; t++) {
+        const labs = [];
+        for (let l = 0; l < c.labs + (c.water ? 1 : 0); l++) {
+          const wet = l === c.labs, units = [];
+          for (let i = 0; i < c.per; i++) units.push(unit(c, base, [f, t, l, i].join('.'), P[t], wet ? sea : land, b, wet ? gw : gl, wet, used));
+          labs.push({ units, wet, l });
+        }
+        tiers.push({ t, labs, price: P[t] });
+      }
+      fs.push({ i: f, name: NA[n1] + ' ' + NB[n2], tiers });
+    }
+    return { cfg: c, factions: fs };
+  }
+
+  function name(u) {
+    const s = u.S, sw = s >= 300 ? 'Titan' : s >= 175 ? 'Mighty' : s >= 130 ? 'Heavy' : s <= 60 ? 'Flimsy' : s <= 80 ? 'Light' : '';
+    return [sw, POWERWORD[u.pow], u.mv !== u.body.mv ? MOVEWORD[u.mv] : '', u.gun !== u.body ? (u.gun.aa ? 'Flak' : u.gun.w) : '', u.body.n].filter(Boolean).join(' ');
+  }
+
+  // Typical share of each oddity for a setup, averaged over many seeds.
+  function odds(cfg, n = 12) {
+    let N = 0, fly = 0, gun = 0, plain = 0, size = 0, pow = 0; const gap = [];
+    for (let i = 0; i < n; i++) for (const T of roll({ ...cfg, seed: 'odds' + i, factions: 1, water: false }).factions[0].tiers) for (const L of T.labs) {
+      const v = L.units.map(u => u.L); gap.push(Math.max(...v) / Math.min(...v));
+      for (const u of L.units) { N++; fly += u.mv === 'air'; gun += u.gun !== u.body; size += u.S !== 100; pow += u.pow !== ''; plain += u.S === 100 && u.gun === u.body && u.mv === u.body.mv && !u.pow; }
+    }
+    gap.sort((a, b) => a - b); const p = x => Math.round(100 * x / N);
+    return { fly: p(fly), gun: p(gun), plain: p(plain), size: p(size), pow: p(pow), gap: gap[gap.length >> 1] };
+  }
+  return { roll, name, odds, prices, count: usable.length + yard.length };
+}
+
+const bits = c => (c.mix ? 1 : 0) + (c.fair ? 2 : 0) + (c.water ? 4 : 0) + (c.color ? 8 : 0) + (c.legion || c.factions > 2 ? 16 : 0);
+export const cleanSeed = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
+export const encode = c => ['SL1', c.tiers, Math.round(c.power * 10), c.weapons, c.moves, c.powers, c.spread, Math.round(c.size * 10), c.per, c.labs, c.factions, bits(c), cleanSeed(c.seed) || 'surprise'].join('.');
+export function decode(s) {
+  const m = String(s).match(/SL1((?:\.\d+){11})\.([a-z0-9-]+)/); if (!m) return null;
+  const n = m[1].slice(1).split('.').map(Number), cl = (x, a, b) => Math.max(a, Math.min(b, x));
+  return { tiers: cl(n[0], 1, 6), power: cl(n[1], 15, 80) / 10, weapons: cl(n[2], 0, 100), moves: cl(n[3], 0, 100), powers: cl(n[4], 0, 100), spread: cl(n[5], 0, 100), size: cl(n[6], 10, 40) / 10, per: cl(n[7], 4, 12), labs: cl(n[8], 1, 3), factions: cl(n[9], 1, 3), mix: !!(n[10] & 1), fair: !!(n[10] & 2), water: !!(n[10] & 4), color: !!(n[10] & 8), legion: !!(n[10] & 16) || n[9] > 2, seed: m[2] === 'surprise' ? '' : m[2] };
+}
+export const WORDS = { S1, S2 };

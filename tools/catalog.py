@@ -1,0 +1,102 @@
+"""Turn the unit dump into data/catalog.json and the picture sheet. Usage: catalog.py [.run/dump/infolog.txt]"""
+import json, os, re, sys
+from pathlib import Path
+import lupa
+from PIL import Image
+
+ROOT = Path(__file__).resolve().parent.parent
+G = Path(os.environ.get("BAR_ROOT", Path.home() / "AppData/Local/Programs/Beyond-All-Reason")) / "data/games/BAR.sdd"
+log = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".run/dump/infolog.txt"
+lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+
+
+def py(o):
+    return {k: py(v) for k, v in o.items()} if lupa.lua_type(o) == "table" else o
+
+
+D = {}
+for line in log.read_text(encoding="utf-8", errors="replace").splitlines():
+    m = re.search(r"SLDUMP (\w+) (\{.*\})$", line)
+    if m:
+        D[m[1]] = py(lua.execute("return " + m[2]))
+names = json.loads((G / "language/en/units.json").read_text(encoding="utf-8"))["units"]["names"]
+num = lambda v, d=0: float(v) if v not in (None, "") else d
+true = lambda v: v in (True, 1, "true", "1", 1.0)
+KIND = {"Cannon": "Cannon", "EmgCannon": "Cannon", "LaserCannon": "Laser", "BeamLaser": "Beam", "MissileLauncher": "Missile", "StarburstLauncher": "Rocket",
+        "LightningCannon": "Lightning", "Flame": "Flame", "AircraftBomb": "Bomb", "TorpedoLauncher": "Torpedo"}
+side = lambda n: n[:3] if n[:3] in ("arm", "cor", "leg") else None
+sub = lambda d, k: d.get(k) or {}
+lst = lambda t: [t[k] for k in sorted(t, key=lambda x: int(x))] if t else []
+tech = lambda d: int(num(sub(d, "customparams").get("techlevel"), 1))
+
+
+def weapons(d):
+    """The unit's weapons by slot, usable ones only."""
+    wd = {k.lower(): v for k, v in sub(d, "weapondefs").items()}
+    out = []
+    for i in sorted(sub(d, "weapons"), key=int):
+        w = d["weapons"][i]; w0 = wd.get(str(w.get("def", "")).lower())
+        if not w0: continue
+        cp = sub(w0, "customparams"); t = w0.get("weapontype", "Cannon")
+        if cp.get("bogus") or t not in KIND or true(w0.get("stockpile")) or true(w0.get("commandfire")) or num(w0.get("interceptor")) or num(w0.get("targetable")): continue
+        dm = sub(w0, "damage"); aa = "VTOL" in str(w.get("onlytargetcategory", "")).upper().split()
+        dmg = max(num(dm.get("default")), num(dm.get("vtol")) if aa else 0)
+        n = num(w0.get("burst"), 1) * num(w0.get("projectiles"), 1)
+        if t == "BeamLaser" and num(w0.get("beamtime"), 1) and not true(w0.get("beamburst")): n = num(w0.get("projectiles"), 1)
+        dps = dmg * n / max(num(w0.get("reloadtime"), 1), 0.034)
+        if dps < 1 or num(w0.get("range")) < 40: continue
+        out.append(dict(slot=int(i), d=w["def"].lower(), t=KIND[t], r=num(w0["range"]), dps=dps, aa=aa, emp=true(w0.get("paralyzer")), drone="carried_unit" in cp))
+    return out
+
+
+scripts = {p.relative_to(G / "scripts").as_posix().lower(): p for p in (G / "scripts").rglob("*") if p.suffix.lower() in (".cob", ".lua")}
+
+
+def cannot_aim(d, k, slots):
+    """The engine lets a gun fire only when the body's script answers its aiming call. Bombers have none: bombs don't ask."""
+    if any(w.get("weapontype") == "AircraftBomb" for w in sub(d, "weapondefs").values()): return True
+    f = scripts.get(str(d.get("script") or f"units/{k}.cob").lower().replace("\\", "/"))
+    if not f: print("no script", k); return True
+    t = f.read_bytes().decode("latin-1").lower()
+    old = {1: "aimprimary", 2: "aimsecondary", 3: "aimtertiary"}
+    if f.suffix.lower() == ".lua": return "aimweapon" not in t
+    return not all(f"aimweapon{s}\0" in t or old.get(s, "?") + "\0" in t for s in slots)
+
+
+def move(d):
+    c = str(d.get("movementclass", "")).upper()
+    return "air" if true(d.get("canfly")) else "hover" if "HOVER" in c else "sea" if re.search("BOAT|SHIP|UW", c) else "bot" if re.search("BOT|SPIDER|COMMANDER|EPIC|RAPTOR", c) and "TANK" not in c else "tank" if "TANK" in c else c.lower()
+
+
+factories = {k: d for k, d in D.items() if side(k) and d.get("buildoptions") and not num(d.get("speed"))}
+made = {}
+for f, d in factories.items():
+    for o in lst(d["buildoptions"]): made.setdefault(o.lower(), set()).add(f)
+rows, skipped = [], []
+for k in sorted(D):
+    d = D[k]
+    if not (side(k) and num(d.get("speed")) and k in made and k in names) or true(d.get("builder")): continue
+    ws = [w for w in weapons(d)]
+    if not ws or true(d.get("kamikaze")): skipped.append(k); continue
+    main = max(ws, key=lambda w: w["dps"]); mine = [w for w in ws if w["d"] == main["d"]]
+    rows.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), hp=round(num(d["health"])), sp=round(num(d["speed"]), 1), mv=move(d), t=tech(d),
+                     w="Stun" if main["emp"] and main["t"] != "Bomb" else main["t"], wd=main["d"], slots=[w["slot"] for w in mine], r=round(main["r"]), dps=round(sum(w["dps"] for w in mine), 1), aa=int(main["aa"]), gun=int(not main["drone"]), drone=int(any(w["drone"] for w in ws)), na=int(cannot_aim(d, k, [w["slot"] for w in mine])),
+                     sub=int(str(d.get("movementclass", "")).upper().startswith("UBOAT")), mc=str(d.get("movementclass", "")).upper(), pic=str(d.get("buildpic") or k + ".dds")))
+labs = [dict(id=k, n=names.get(k, k), t=tech(d), mv=(lambda mv: max(set(mv), key=mv.count))([move(D[o.lower()]) for o in lst(d["buildoptions"]) if o.lower() in D] or ["bot"]),
+             m=round(num(d["metalcost"])), wt=num(d.get("workertime")), opts=[o.lower() for o in lst(d["buildoptions"])], pic=str(d.get("buildpic") or k + ".dds")) for k, d in sorted(factories.items()) if k in names]
+extra = [dict(id=k, n=names[k], pic=str(D[k].get("buildpic") or k + ".dds")) for k in ("armcom", "corcom", "legcom", "armck", "corck", "legck", "armack", "corack", "legack") if k in D]
+pics = {p.name.lower(): p for p in (G / "unitpics").rglob("*") if p.is_file()}
+S, C = 128, 20; allp = rows + labs + extra; R = -(-len(allp) // C); sheet = Image.new("RGB", (C * S, R * S))
+for i, r in enumerate(allp):
+    p = pics.get(Path(r.pop("pic").lower().replace("\\", "/")).name) or pics.get(r["id"] + ".dds")
+    r["i"] = i
+    if p: sheet.paste(Image.open(p).convert("RGB").resize((S, S), Image.LANCZOS), (i % C * S, i // C * S))
+    else: print("no picture", r["id"])
+cons = {o: names[o] for l in labs for o in l["opts"] if o in D and true(D[o].get("builder")) and num(D[o].get("speed")) and o in names}
+(ROOT / "data").mkdir(exist_ok=True); sheet.save(ROOT / "data/units.webp", quality=80)
+(ROOT / "data/catalog.json").write_text(json.dumps(dict(cols=C, rows=R, units=rows, labs=labs, extra=extra, cons=cons), separators=(",", ":")), encoding="utf-8")
+from collections import Counter
+print(len(D), "units dumped;", len(rows), "bodies;", dict(Counter(r["mv"] for r in rows)), dict(Counter(r["w"] for r in rows)))
+print("skipped", skipped)
+for l in labs: print(l["id"], l["n"], "t", l["t"], l["mv"], l["m"], "wt", l["wt"], len(l["opts"]))
+print(Counter(r["mc"] for r in rows if r["mv"] != "air"))

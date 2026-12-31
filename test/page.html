@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>running</title><iframe id="f" src="/docs/index.html" style="width:1300px;height:900px"></iframe><pre id="o"></pre>
+<script type="module">
+// Presses every control on the built page. Serve the project folder and open /test/page.html.
+const out = [], ok = (n, v) => out.push((v ? 'ok   ' : 'FAIL ') + n), wait = ms => new Promise(r => setTimeout(r, ms));
+const f = document.getElementById('f'); await new Promise(r => f.onload = r);
+const w = f.contentWindow, d = f.contentDocument, $ = s => d.querySelector(s), $$ = s => [...d.querySelectorAll(s)]; w.addEventListener('error', e => out.push('FAIL error ' + e.message));
+try {
+for (let i = 0; i < 50 && !$('.unit'); i++) await wait(100);
+const set = (id, v) => { const e = $(id); e.value = v; e.dispatchEvent(new w.Event('input', { bubbles: true })); }, code = () => $('#code').value, clean = () => !/undefined|NaN|\[object/.test(d.body.innerText);
+ok('64 maybes for the first faction', $$('.unit').length === 64); ok('no seed by default', code().endsWith('surprise') && $('#main').className === 'maybe');
+for (const r of $$('input[type=range]')) for (const v of [r.min, r.max]) { set('#' + r.id, v); if (!clean() || !$$('.unit').length) ok(r.id + '=' + v, false); }
+ok('all sliders at both ends', clean());
+for (const r of $$('input[type=checkbox]')) { r.click(); if (!clean()) ok(r.id, false); r.click(); } ok('ticks', clean());
+for (let i = 0; i < 5; i++) { $$('[data-preset]')[i].click(); if (!$$('[data-preset]')[i].classList.contains('on') || !clean()) ok('preset ' + i, false); } ok('presets', clean());
+$$('[data-preset]')[0].click(); for (const k of $$('.say').map(e => e.dataset.jump)) { $(`[data-jump=${k}]`).click(); ok('jump ' + k, d.activeElement.id === 'r-' + k); }
+$('#newSeed').click(); const s1 = code(), n1 = $('#tree').textContent; ok('seed gives exact units', $('#main').className === 'sure' && !s1.endsWith('surprise'));
+$('#newSeed').click(); ok('new seed changes units', $('#tree').textContent !== n1); $('#undo').click(); ok('last seed comes back', code() === s1 && $('#tree').textContent === n1);
+$('#save').click(); ok('saved', $$('[data-saved]').length >= 1); $('[data-do=hide]').click(); ok('back to surprise', code().endsWith('surprise')); $$('[data-saved]').at(-1).click(); ok('saved game loads', code() === s1); $('#save').click();
+const u = $$('.unit')[5]; u.click(); ok('tap opens stats', !$('#tip').hidden && $('#tip').textContent.includes('Health')); u.click(); ok('tap again closes', $('#tip').hidden);
+$$('.unit')[9].dispatchEvent(new w.PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' })); ok('hover opens stats', !$('#tip').hidden);
+$('[data-fac="1"]').click(); ok('second faction', $('[data-fac="1"]').classList.contains('on') && $('#tree').textContent !== n1);
+w.location.hash = 'SL1.3.40.40.25.25.30.20.8.2.2.13.wet-one'; await wait(300); ok('link opens that game', $('#title').textContent.includes('in this game') && $$('.lab').length === 9);
+set('#code', 'nonsense'); ok('bad code explained', $('#codeNote').textContent.includes('isn’t')); set('#code', 'https://x/#SL1.2.40.20.10.10.15.15.8.1.3.11.abc'); ok('pasted link loads', $$('.tier').length === 2 && $$('.tab').length === 3);
+const copied = []; Object.defineProperty(w.navigator, 'clipboard', { value: { writeText: async t => { copied.push(t); } }, configurable: true });
+for (let i = 0; i < 6; i++) { $(`[data-line="${i}"]`).click(); await wait(30); }
+ok('lines copy: ' + copied.map(t => t.length).join(' '), copied.length === 6 && copied.every(t => t.startsWith('!bset ') && t.length < 16384 + 30) && copied[5].includes('legion') && atob(copied[0].split(' ')[2]) === `SL_SETUP = "${code()}"` && atob(copied[1].split(' ')[2]).startsWith('SL = {}'));
+for (const seed of [true, false]) { if (seed) $('#newSeed').click(); else $('[data-do=hide]')?.click(); $('[data-do=copyWelcome]').click(); await wait(30); const t = copied.at(-1), L = t.split('$$'); ok('welcome message, ' + (seed ? 'seed' : 'surprise') + ' ' + t.length, t.startsWith('$welcome-message ') && L.length === 3 && L[1].endsWith('https://apexearth.github.io/apex-randomizer/#' + code()) && L[2].endsWith('/apexearth/bar-ai/releases/latest') && $$('#welcome a').length === 2); }
+ok('no sideways scroll', d.documentElement.scrollWidth <= d.documentElement.clientWidth); f.style.width = '360px'; await wait(200); ok('no sideways scroll on a phone', d.documentElement.scrollWidth <= d.documentElement.clientWidth + 1);
+} catch (e) { out.push('FAIL stopped: ' + e.stack); }
+document.getElementById('o').textContent = out.join('\n'); document.title = out.some(x => x.startsWith('FAIL')) ? 'FAIL' : 'PASS';
+</script>
