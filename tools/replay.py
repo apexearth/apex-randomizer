@@ -17,7 +17,8 @@ for i, d in enumerate(args):
     w = play.ROOT / ".run" / f"replay-{i}"
     shutil.rmtree(w / "LuaUI", ignore_errors=True)
     (w / "LuaUI/Widgets").mkdir(parents=True, exist_ok=True)
-    shutil.copy(play.ROOT / "test/fights.lua", w / "LuaUI/Widgets")
+    for t in ("fights", "vanish"):
+        shutil.copy(play.ROOT / f"test/{t}.lua", w / "LuaUI/Widgets")
     shutil.copy(src, w / "game.sdfz")
     (w / "run.cfg").write_text("LogFlushLevel=0\nSpeedControl=1\n", encoding="utf-8")
     engine = next((e for e in (play.DATA / "engine").iterdir() if e.name.lower().endswith(src.stem.split("_")[-1])), play.engine_dir())

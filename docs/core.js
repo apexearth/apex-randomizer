@@ -18,7 +18,7 @@ const NA = 'Rust Glass Thunder Velvet Iron Cinder Hollow Copper Midnight Salt Em
 const NB = 'Choir Legion Foundry Syndicate Herd Orchard Armada Union Parade Swarm Court Garrison Circus Pact Engine Brigade'.split(' ');
 const MOVEWORD = { air: 'Flying', hover: 'Hover', sea: 'Floating' };
 const POWERWORD = { cloak: 'Ghost', regen: 'Healing', blast: 'Volatile', jam: 'Jammer', twin: 'Twin', shove: 'Slamming', learn: 'Rising', shield: 'Shielded', cluster: 'Cluster', bounce: 'Bouncing' };
-export const DEFAULTS = { seed: '', tiers: 4, power: 4, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true, menus: 30, builders: 30, shields: 5 };
+export const DEFAULTS = { seed: '', tiers: 4, power: 4, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true, menus: 30, builders: 30, shields: 5, houses: 40 };
 
 const div = (a, b) => (a - a % b) / b;
 // Prices and health a person would have picked: 87, 435, 1230, 23400.
@@ -164,6 +164,45 @@ export function makeCore(CAT) {
     for (const j of ['g', 'a']) for (const w of [0, 1]) if (!menu.some(x => x.b.j === j && x.b.wet === w)) { const i = list.findIndex(b => b.j === j && b.wet === w); if (i >= 0) menu[i] = { b: list[i], was: null }; }
     return Object.assign(u, { menu });
   }
+  // Reinvented buildings; the same as src/houses.lua. Matching buildings of all factions roll together, so nobody opens with a worse economy.
+  const WIDE = [50, 65, 80, 100, 125, 160, 200, 250], TIGHT = [65, 80, 90, 100, 110, 125, 140, 160], SPOT = [80, 90, 100, 110, 125, 140, 110, 125];
+  const REACH = [70, 80, 90, 110, 125, 140, 160, 180], NANO = [75, 100, 100, 125, 150], GUNR = [75, 85, 100, 100, 115, 130], EFF = [85, 90, 100, 100, 110, 120];
+  const ECO = ['shield', 'cloak', 'regen', 'blast', 'metal'], WAR = ['shield', 'cloak', 'regen', 'blast', 'jam', 'twin', 'shove', 'cluster', 'bounce'];
+  const family = b => 'mcsnr'.includes(b.j) ? b.j + b.t : b.j === 'e' ? b.id.slice(3).replace(/^uw/, '').replace(/^anaval/, '').replace(/^advgeo/, 'ageo').replace(/^fusion/, 'fus') : b.id;
+  function house(cfg, id) {
+    const c = Object.assign({}, DEFAULTS, cfg), b = BY[id], j = b.j, arms = j === 'g' || j === 'a' || j === 't', st = hash(hash([1, 2, 3, 4], c.seed), 'house' + family(b)), r = k => num(hash(st, k));
+    const u = { b, q: 100, rng: 100, eff: 100, luck: 0, L: 1, pow: '', bub: 0, gun: arms && b.slots ? b : null, odd: false, metal: b.m, energy: b.e, hp: b.hp, dps: b.dps || 0, r: b.r || 0, out: b.out || 0 };
+    const legion = c.legion || c.factions > 2;
+    if (j === 'k' || j === 'b' || arms && !b.slots || !legion && id.startsWith('leg') || r('odd') % 100 >= c.houses) return u;
+    u.odd = true;
+    const wind = id.slice(3) === 'win', reach = j === 'r' || j === 'u';
+    if (reach) u.rng = REACH[r('q') % 8]; else u.q = (j === 'm' ? SPOT : b.t === 1 && !arms ? TIGHT : WIDE)[r('q') % 8];
+    if (wind) u.q = Math.max(100, u.q);
+    if (j === 'c') u.eff = EFF[r('eff') % 6]; if (j === 'n') u.rng = NANO[r('rng') % 5];
+    if (arms) {
+      u.rng = GUNR[r('rng') % 6]; u.luck = (r('l1') % 101 + r('l2') % 101 - 100) * c.spread; u.L = u.luck >= 0 ? 1 + u.luck / 8000 : 1 / (1 - u.luck / 8000);
+      if (!b.high && r('gun') % 2 === 0) {
+        const cand = U.filter(g => g.gun && g.w !== 'Bomb' && (g.w === 'Torpedo') === (j === 't') && !!g.aa === (j === 'a') && g.w !== b.w && g.r * 5 >= b.r * 3 && g.r * 5 <= b.r * 8 && g.m <= b.m * 6 && (legion || !g.id.startsWith('leg')));
+        if (cand.length) u.gun = cand[r('which') % cand.length];
+      }
+    }
+    if (j !== 'w' && r('pow') % 100 < 35) {
+      const w = arms && u.gun.w, list = arms ? WAR.filter(p => p === 'cluster' || p === 'bounce' ? w === 'Cannon' : p === 'twin' ? w !== 'Beam' && w !== 'Flame' : p === 'shove' ? w !== 'Stun' && w !== 'Beam' : true) : ECO.filter(p => p !== 'metal' || j === 'e');
+      u.pow = list[r('kind') % list.length]; if (u.pow === 'shield') u.bub = bubble(r('bub'));
+    }
+    const q = u.q / 100, g = u.rng / 100;
+    const pay = (j === 'm' ? q ** 1.5 : j === 's' ? q ** 0.8 : reach ? g ** 1.2 : j === 'n' ? q * g ** 0.5 : q) * u.eff / 100 * (u.pow === 'metal' ? 1.35 : u.pow ? BUBBLE[u.bub] : 1) * (c.fair ? u.L : 1);
+    u.metal = Math.max(1, nice(b.m * pay)); u.energy = nice(b.e * pay);
+    u.hp = Math.max(1, nice(b.hp * (j === 'w' || j === 'm' ? q : q ** 0.9) * u.L));
+    if (arms) { u.r = Math.round(u.gun.r * g); u.dps = b.dps * q * u.L * g ** -0.8 * (u.gun !== b ? Math.max(0.5, Math.min(1.5, (b.r / u.gun.r) ** 0.8)) * (u.gun.w === 'Stun' ? 0.5 : 1) : 1) * (u.pow === 'twin' ? 1.3 : 1); }
+    else { u.out = u.out * q; u.r = u.r * g; }
+    return u;
+  }
+  function houseName(u) {
+    const s = u.b.j === 'r' || u.b.j === 'u' ? u.rng : u.q, W = u.gun ? ['Mighty', 'Heavy', 'Flimsy', 'Light'] : ['Grand', 'Rich', 'Tiny', 'Small'];
+    if (!u.odd) return u.b.n;
+    return [s >= 200 ? W[0] : s >= 125 ? W[1] : s <= 65 ? W[2] : s <= 80 ? W[3] : '', u.gun && u.rng !== 100 ? (u.rng > 100 ? 'Long' : 'Short') : '', u.pow === 'metal' ? 'Golden' : u.pow === 'shield' ? SHIELDWORD[u.bub] : POWERWORD[u.pow], u.gun && u.gun !== u.b ? (u.gun.aa ? 'Flak' : u.gun.w) : '', u.b.n].filter(Boolean).join(' ');
+  }
   function conName(u) {
     const n = u.t > 1 || u.odd ? 'Tier ' + (u.t + 1) + ' ' : '';
     if (!u.odd) return n + u.own.n;
@@ -186,15 +225,15 @@ export function makeCore(CAT) {
     gap.sort((a, b) => a - b); const p = x => Math.round(100 * x / N);
     return { fly: p(fly), gun: p(gun), plain: p(plain), size: p(size), pow: p(pow), gap: gap[gap.length >> 1] };
   }
-  return { roll, name, builder, conName, odds, prices, count: usable.length + yard.length };
+  return { roll, name, builder, conName, house, houseName, odds, prices, count: usable.length + yard.length };
 }
 
 const bits = c => (c.mix ? 1 : 0) + (c.fair ? 2 : 0) + (c.water ? 4 : 0) + (c.color ? 8 : 0) + (c.legion || c.factions > 2 ? 16 : 0);
 export const cleanSeed = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 32);
-export const encode = c => ['SL1', c.tiers, Math.round(c.power * 10), c.weapons, c.moves, c.powers, c.spread, Math.round(c.size * 10), c.per, c.labs, c.factions, bits(c), ...(c.menus || c.builders || c.shields ? [c.menus, c.builders, c.shields] : []), cleanSeed(c.seed) || 'surprise'].join('.');
+export const encode = c => ['SL1', c.tiers, Math.round(c.power * 10), c.weapons, c.moves, c.powers, c.spread, Math.round(c.size * 10), c.per, c.labs, c.factions, bits(c), ...(c.menus || c.builders || c.shields || c.houses ? [c.menus, c.builders, c.shields, c.houses] : []), cleanSeed(c.seed) || 'surprise'].join('.');
 export function decode(s) {
-  const m = String(s).match(/SL1((?:\.\d+){11}(?:\.\d+\.\d+\.\d+(?=\.))?)\.([a-z0-9-]+)/); if (!m) return null;
+  const m = String(s).match(/SL1((?:\.\d+){11,15})\.([a-z0-9-]+)/); if (!m) return null;
   const n = m[1].slice(1).split('.').map(Number), cl = (x, a, b) => Math.max(a, Math.min(b, x));
-  return { tiers: cl(n[0], 1, 6), power: cl(n[1], 15, 80) / 10, weapons: cl(n[2], 0, 100), moves: cl(n[3], 0, 100), powers: cl(n[4], 0, 100), spread: cl(n[5], 0, 100), size: cl(n[6], 10, 40) / 10, per: cl(n[7], 4, 12), labs: cl(n[8], 1, 3), factions: cl(n[9], 1, 3), mix: !!(n[10] & 1), fair: !!(n[10] & 2), water: !!(n[10] & 4), color: !!(n[10] & 8), legion: !!(n[10] & 16) || n[9] > 2, menus: cl(n[11] || 0, 0, 100), builders: cl(n[12] || 0, 0, 100), shields: cl(n[13] || 0, 0, 100), seed: m[2] === 'surprise' ? '' : m[2] };
+  return { tiers: cl(n[0], 1, 6), power: cl(n[1], 15, 80) / 10, weapons: cl(n[2], 0, 100), moves: cl(n[3], 0, 100), powers: cl(n[4], 0, 100), spread: cl(n[5], 0, 100), size: cl(n[6], 10, 40) / 10, per: cl(n[7], 4, 12), labs: cl(n[8], 1, 3), factions: cl(n[9], 1, 3), mix: !!(n[10] & 1), fair: !!(n[10] & 2), water: !!(n[10] & 4), color: !!(n[10] & 8), legion: !!(n[10] & 16) || n[9] > 2, menus: cl(n[11] || 0, 0, 100), builders: cl(n[12] || 0, 0, 100), shields: cl(n[13] || 0, 0, 100), houses: cl(n[14] || 0, 0, 100), seed: m[2] === 'surprise' ? '' : m[2] };
 }
 export const WORDS = { S1, S2 };

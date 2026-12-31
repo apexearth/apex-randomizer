@@ -10,8 +10,9 @@ const x1 = v => Math.round(v * 10) / 10 + '×', r5 = v => Math.round(v / 5) * 5;
 const pos = i => `background-size:${CAT.cols * 100}% ${CAT.rows * 100}%;background-position:${i % CAT.cols * 100 / (CAT.cols - 1)}% ${Math.floor(i / CAT.cols) * 100 / (CAT.rows - 1)}%`;
 const MV = { air: 'Flies', hover: 'Hovers', sea: 'Sails', bot: 'Walks', tank: 'Drives' }, USED = { air: 'fly', hover: 'hover', sea: 'sail', bot: 'walk', tank: 'drive' };
 const POW = { cloak: ['Cloaks', 'can turn invisible for energy'], regen: ['Heals', 'repairs itself'], blast: ['Big blast', 'huge explosion when it dies'], jam: ['Jams radar', 'hides itself and friends from radar'], twin: ['Twin shot', 'fires two weaker shots'], shove: ['Shoves', 'hits knock things back'], learn: ['Grows', 'becomes a next-tier unit after destroying about twice its cost, or is tougher in the last tier'], shield: ['Shield', 'carries its own bubble'], cluster: ['Cluster', 'shells split into fragments'], bounce: ['Bounces', 'shells bounce along the ground'] };
+Object.assign(POW, { metal: ['Makes metal', 'also trickles out some metal'] });
 const BUB = [POW.shield, ['Wide shield', 'its bubble also covers its neighbours'], ['Dome', 'its bubble covers a whole group'], ['Shield carrier', 'gives up most of its gun for a strong dome over the whole group']], pw = u => u.pow === 'shield' ? BUB[u.bub] : POW[u.pow];
-const mix = w => ({ shields: r5(w * 0.25), menus: Math.min(100, r5(w * 1.5)), builders: Math.min(100, r5(w * 1.5)), weapons: w, moves: r5(w * 0.6), powers: r5(w * 0.6), size: Math.round((1 + w * 0.03) * 2) / 2, spread: r5(w * 0.8) }), ODD = Object.keys(mix(0));
+const mix = w => ({ houses: Math.min(100, w * 2), shields: r5(w * 0.25), menus: Math.min(100, r5(w * 1.5)), builders: Math.min(100, r5(w * 1.5)), weapons: w, moves: r5(w * 0.6), powers: r5(w * 0.6), size: Math.round((1 + w * 0.03) * 2) / 2, spread: r5(w * 0.8) }), ODD = Object.keys(mix(0));
 const PRESETS = [
   ['A little strange', { ...DEFAULTS, ...mix(20) }], ['Normal units, new labs', { ...DEFAULTS, ...mix(0) }], ['Flying circus', { ...DEFAULTS, ...mix(40), moves: 90, water: true }],
   ['Pocket titans', { ...DEFAULTS, ...mix(25), size: 4, power: 5 }], ['Total chaos', { ...DEFAULTS, ...mix(100), tiers: 5, per: 10, labs: 3, water: true }],
@@ -19,16 +20,16 @@ const PRESETS = [
 
 const keep = { get: () => { try { return JSON.parse(localStorage.getItem('shuffled-labs') || '[]').filter(s => decode(s)); } catch { return []; } }, set: v => { try { localStorage.setItem('shuffled-labs', JSON.stringify(v)); } catch { /* private window */ } } };
 let c = { ...DEFAULTS }, hl = null, ex = 1, f = 0, back = [], saved = keep.get(), cameFrom = '', roll, exSeed = newSeed(), done = {};
-const strangeOf = () => { let best = 0, bd = 1e9; for (let w = 0; w <= 100; w += 5) { const m = mix(w), d = Math.abs(m.weapons - c.weapons) + Math.abs(m.moves - c.moves) / 0.6 + Math.abs(m.powers - c.powers) / 0.6 + Math.abs(m.size - c.size) / 0.03 + Math.abs(m.spread - c.spread) / 0.8 + (Math.abs(m.menus - c.menus) + Math.abs(m.builders - c.builders)) / 1.5 + Math.abs(m.shields - c.shields); if (d < bd) { bd = d; best = w; } } return best; };
+const strangeOf = () => { let best = 0, bd = 1e9; for (let w = 0; w <= 100; w += 5) { const m = mix(w), d = Math.abs(m.weapons - c.weapons) + Math.abs(m.moves - c.moves) / 0.6 + Math.abs(m.powers - c.powers) / 0.6 + Math.abs(m.size - c.size) / 0.03 + Math.abs(m.spread - c.spread) / 0.8 + (Math.abs(m.menus - c.menus) + Math.abs(m.builders - c.builders)) / 1.5 + Math.abs(m.shields - c.shields) + Math.abs(m.houses - c.houses) / 2; if (d < bd) { bd = d; best = w; } } return best; };
 
 const RANGE = [
   ['Tiers', [['tiers', 'How many tiers', 1, 6, 1], ['power', 'Power jump per tier', 1.5, 8, 0.5]]],
   ['Units', [['weapons', 'Swapped weapons', 0, 100, 5], ['moves', 'Changed movement', 0, 100, 5], ['powers', 'Special powers', 0, 100, 5], ['shields', 'Shield carriers', 0, 100, 5], ['size', 'Out-of-class bodies', 1, 4, 0.5], ['spread', 'Strength spread', 0, 100, 5]]],
-  ['Builders', [['menus', 'Shuffled build menus', 0, 100, 5], ['builders', 'Odd builders', 0, 100, 5]]],
+  ['Buildings and builders', [['houses', 'Reinvented buildings', 0, 100, 5], ['menus', 'Shuffled build menus', 0, 100, 5], ['builders', 'Odd builders', 0, 100, 5]]],
   ['Factions and labs', [['factions', 'Factions', 1, 3, 1], ['labs', 'Labs per tier', 1, 3, 1], ['per', 'Units per lab', 4, 12, 1]]],
 ];
 const TICKS = [['mix', 'Mix parts from every faction'], ['fair', 'Price follows strength'], ['legion', 'Use Legion parts'], ['water', 'Add shipyards'], ['color', 'Odd-coloured shots']];
-$('controls').innerHTML = `<div class="row strange" data-row="strange"><div><label for="r-strange">How strange?</label><output id="o-strange"></output></div><input type="range" id="r-strange" min="0" max="100" step="5"><div class="ends"><span>Mostly normal</span><span>Anything goes</span></div><div class="note">Moves the Units and Builders sliders together.</div></div>`
+$('controls').innerHTML = `<div class="row strange" data-row="strange"><div><label for="r-strange">How strange?</label><output id="o-strange"></output></div><input type="range" id="r-strange" min="0" max="100" step="5"><div class="ends"><span>Mostly normal</span><span>Anything goes</span></div><div class="note">Moves the Units and Buildings sliders together.</div></div>`
   + RANGE.map(([h, items]) => `<section><h2>${h}</h2>${items.map(([k, l, a, b, s]) => `<div class="row" data-row="${k}"><div><label for="r-${k}">${l}</label><output id="o-${k}"></output></div><input type="range" id="r-${k}" min="${a}" max="${b}" step="${s}"><div class="note" id="n-${k}" hidden></div></div>`).join('')}</section>`).join('')
   + `<section>${TICKS.map(([k, l]) => `<label class="row tick" data-row="${k}"><input type="checkbox" id="r-${k}"><span>${l}</span></label>`).join('')}<div class="note">Your commander always stays normal. Every builder keeps the essentials, a gun and an anti-air gun.</div></section>`
   + `<section><label for="code"><b>Setup code</b></label><input id="code" class="txt" autocomplete="off" spellcheck="false"><div class="note" id="codeNote">Paste a code or a link here to load that game.</div></section>`;
@@ -41,7 +42,7 @@ function sentence() {
     say('weapons', ' ', many(c.weapons)) + ' of the units carry another unit’s gun, ', say('moves', '', low(many(c.moves))) + ' move in a way they never did before, and ', say('powers', '', low(many(c.powers))) + ' have a special power.', say('shields', ' ', many(c.shields)) + ' are shield carriers.',
     c.size === 1 ? say('size', ' Bodies ', 'stay in their own class', '.') : say('size', ' Bodies can be up to ', classX() + '× stronger or weaker') + ' than usual.', say('spread', ' Units in the same tier are ', c.spread === 0 ? 'evenly matched' : c.spread <= 15 ? 'nearly even' : c.spread <= 40 ? 'a bit uneven' : c.spread <= 75 ? 'very uneven' : 'wildly uneven', ','),
     say('fair', ' and prices ', c.fair ? 'match their strength' : 'don’t warn you', '.'), say('factions', c.factions > 1 ? ' There are ' : ' There is ', NUM[c.factions] + (c.factions > 1 ? ' factions' : ' faction')), say('mix', ' built from ', c.mix ? 'everyone’s parts' : c.factions > 1 ? 'their own parts' : 'its own parts', ','),
-    say('labs', ' with ', NUM[c.labs] + (c.labs > 1 ? ' labs' : ' lab')) + ' a tier,', say('per', ' ', c.per + ' units') + ' in each,', say('water', ' and ', c.water ? 'a shipyard too' : 'no ships', '.'), say('menus', ' ', many(c.menus)) + ' of what constructors build is swapped for something else, and ', say('builders', '', low(many(c.builders))) + ' of the constructors are odd ones.'].join('');
+    say('labs', ' with ', NUM[c.labs] + (c.labs > 1 ? ' labs' : ' lab')) + ' a tier,', say('per', ' ', c.per + ' units') + ' in each,', say('water', ' and ', c.water ? 'a shipyard too' : 'no ships', '.'), say('menus', ' ', many(c.menus)) + ' of what constructors build is swapped for something else, and ', say('builders', '', low(many(c.builders))) + ' of the constructors are odd ones.', say('houses', ' ', many(c.houses)) + ' of the buildings are reinvented, for the economy and for defence.'].join('');
 }
 
 const lines = () => { const L = [['Line 1: your setup', `!bset tweakdefs ${btoa(`SL_SETUP = "${encode(c)}"`).replace(/=+$/, '')}`], ...SLOTS.map((s, i) => [`Line ${i + 2}: the mod, part ${i + 1} of ${SLOTS.length}`, `!bset tweakdefs${i + 1} ${s}`])]; if (c.legion || c.factions > 2) L.push([`Line ${L.length + 1}: turns Legion on, whose units are in the mix`, '!bset experimentallegionfaction 1']); return L; };
@@ -96,20 +97,47 @@ function barsOf(T) {
   const mid = BARS.map(([, v]) => { const a = T.labs.flatMap(L => L.units).map(v).filter(x => x > 0).sort((x, y) => x - y); return a[a.length >> 1] || 1; });
   return u => '<span class="bars" aria-hidden="true">' + BARS.map(([n, v, cost], i) => `<span>${n === 'Damage' && u.gun.w === 'Stun' ? 'Stun' : n}</span><i><b${cost ? ' class="cost"' : ''} style="width:${Math.round(Math.min(1, v(u) / mid[i] / 2) * 100)}%"></b></i>`).join('') + '</span>';
 }
+// Every reinvented building this faction can make, next to the normal one.
+const house = id => core.house(roll.cfg, id), pct = (v, w) => { const d = Math.round((v / w - 1) * 100); return d === 0 ? 'same' : (d > 0 ? '+' : '−') + Math.abs(d) + '%'; };
+const MAKES = { m: ['Metal made', 1], c: ['Energy turned into metal', 1], s: ['Stores', 1], n: ['Build speed', 1], e: ['Energy made', 1], r: ['Reach', 0], u: ['Reach', 0] };
+function changes(u) {
+  const b = u.b, L = [['Metal', fmt(u.metal), pct(u.metal, b.m), 1], ['Energy', fmt(u.energy), pct(u.energy, b.e || 1), 1]], M = MAKES[b.j];
+  if (M) { const by = M[1] ? u.q : u.rng; L.push([M[0], b.id.endsWith('win') ? (u.q > 100 ? '+' + Math.round(12 * (u.q - 100) / 100) : 'wind') : M[1] ? (b.id.endsWith('tide') || !u.out || b.j === 'm' ? x1(by / 100) : fmt(u.out)) : fmt(u.r), by === 100 ? 'same' : pct(by, 100)]); }
+  if (b.j === 'n') L.push(['Reach', Math.round(u.r), pct(u.rng, 100)]);
+  if (b.j === 'c') L.push(['Metal for its energy', x1(u.eff / 100), pct(u.eff, 100)]);
+  if (u.gun) L.push(['Damage a second', u.gun.w === 'Stun' ? 'stuns' : fmt(u.dps), u.gun.w === 'Stun' ? '' : pct(u.dps, b.dps)], ['Range', u.r, pct(u.r, b.r)]);
+  L.push(['Health', fmt(u.hp), pct(u.hp, b.hp)]);
+  return L;
+}
+function town(F, side, known) {
+  const ids = new Set(); for (const T of F.tiers) for (const L of T.labs) for (const x of core.builder(roll.cfg, f, T.t, L.l, side).menu) ids.add(x.b.id);
+  const all = CAT.builds.filter(b => ids.has(b.id)).map(b => house(b.id)).filter(u => u.odd);
+  if (!all.length) return '';
+  const card = u => `<button class="unit" data-house="${u.b.id}"><span class="shot"><span class="u" style="${pos(u.b.i)}"></span>${u.gun && u.gun !== u.b ? `<span class="u gun" style="${pos(u.gun.i)}"></span>` : ''}${u.pow ? `<span class="tag pow">${pw(u)[0]}</span>` : ''}</span><span class="nm">${esc(core.houseName(u))}</span><span class="diffs">${changes(u).filter(r => r[2] && r[2] !== 'same' && r[0] !== 'Energy').slice(0, 4).map(([k, , d, cost]) => `<span>${cost ? 'Cost' : k.replace(' a second', '').replace('Energy turned into metal', 'Converts').replace('Metal for its energy', 'Thrift').replace(' made', '')}</span><b${cost ? ' class="pay"' : ''}>${d}</b>`).join('')}</span></button>`;
+  const part = (h, js) => { const a = all.filter(u => js.includes(u.b.j)).sort((x, y) => x.b.t - y.b.t || x.b.m - y.b.m); return a.length ? `<h4>${h}</h4><div class="units">${a.map(card).join('')}</div>` : ''; };
+  return `<section class="tier"><div><h3>Buildings</h3><p class="note">${known ? 'These buildings are' : 'Buildings that might be'} different from the normal game. Every other one is as you know it.</p></div>` + part('Economy', 'ecmsn') + part('Defence', 'gat') + part('Everything else', 'ruw') + '</section>';
+}
+function houseTip(el) {
+  const k = 'house' + el.dataset.house; if (tipKey === k) return; hideTip(); tipKey = k; el.classList.add('on'); el.setAttribute('aria-describedby', 'tip');
+  const u = house(el.dataset.house), b = u.b;
+  $('tip').innerHTML = `<h3>${esc(core.houseName(u))}</h3><div class="dim">Tier ${b.t} building</div>` + (u.gun ? `<div><b>${u.gun.w} weapon</b>, ${u.gun === b ? 'its own' : 'taken from ' + esc(u.gun.n)}</div>` : '') + (u.pow ? `<div><b>${pw(u)[0]}</b>, ${pw(u)[1]}</div>` : '')
+    + `<table>${changes(u).map(([k2, v, d]) => `<tr><th>${k2}</th><td>${v}</td><td>${d}</td></tr>`).join('')}</table><div class="dim">${c.seed ? '' : 'Just an example, not a promise. '}Changes are against the normal ${esc(b.n)}.</div>`;
+  place(el);
+}
 // The constructor that comes out of each lab, and the changes to its menu.
 const tile = u => `<button class="unit" data-con="${u.t}.${u.l}"><span class="shot"><span class="u" style="${pos(u.body.i)}"></span>${u.mv !== u.body.mv ? `<span class="tag">${MV[u.mv]}</span>` : ''}${u.pow ? `<span class="tag pow">${pw(u)[0]}</span>` : ''}</span><span class="nm">${esc(core.conName(u).replace(/^Tier \d+ /, ''))}</span></button>`;
 function crew(T, side, known) {
   return `<div class="crew"><h4>${known ? 'Constructors' : 'What the constructors might be'}</h4><div class="cons">` + T.labs.map(L => {
     const u = core.builder(roll.cfg, f, T.t, L.l, side), news = u.menu.filter(x => x.was), gone = [...new Set(news.map(x => x.was.n))].filter(n => !news.some(x => x.b.n === n));
     return `<div class="con">${tile(u)}<div><b>From ${L.wet ? 'the shipyard' : 'Lab ' + 'ABC'[L.l]}</b> ${news.length ? 'can also build:' : 'builds its normal menu.'}<div class="news">`
-      + news.map(x => `<span class="new" title="${esc(x.b.n)}, ${fmt(x.b.m)} metal, instead of ${esc(x.was.n)}"><span class="u" style="${pos(x.b.i)}"></span>${esc(x.b.n)}</span>`).join('') + '</div>' + (gone.length ? `<div class="note">But not: ${esc(gone.join(', '))}.</div>` : '') + '</div></div>'; }).join('') + '</div></div>';
+      + news.map(x => `<span class="new" title="${fmt(house(x.b.id).metal)} metal, instead of the ${esc(x.was.n)}"><span class="u" style="${pos(x.b.i)}"></span>${esc(core.houseName(house(x.b.id)))}</span>`).join('') + '</div>' + (gone.length ? `<div class="note">But not: ${esc(gone.join(', '))}.</div>` : '') + '</div></div>'; }).join('') + '</div></div>';
 }
 function tree(known) {
   const side = ['arm', 'cor', 'leg'][f], F = roll.factions[f];
   return F.tiers.map((T, i) => { const who = X[side + (i ? i > 1 ? 'ack' : 'ck' : 'com')] || X.armcom, bars = barsOf(T);
     return `<section class="tier"><div class="who"><span class="u" role="img" aria-label="${i ? 'Constructor' : 'Commander'}" style="${pos(who.i)}"></span><div><h3>Tier ${i + 1}</h3>${i ? 'Tier ' + i + ' constructors' : 'Your commander'} can build ${T.labs.length > 1 ? 'these labs' : 'this lab'}. Units cost around ${fmt(T.price)} metal.</div></div><div class="labs">`
       + T.labs.map(L => `<div class="lab"><div><span class="u pic" style="${pos(labPic(side, i, L.l, L.wet))}"></span>${L.wet ? 'Shipyard' : 'Lab ' + 'ABC'[L.l]} ${known ? 'builds' : 'might build'}</div><div class="units">`
-        + L.units.map(u => `<button class="unit" data-key="${u.key}"><span class="shot"><span class="u" style="${pos(u.body.i)}"></span>${u.gun !== u.body ? `<span class="u gun" style="${pos(u.gun.i)}"></span>` : ''}${u.mv !== u.body.mv ? `<span class="tag">${MV[u.mv]}</span>` : ''}${u.pow ? `<span class="tag pow">${pw(u)[0]}</span>` : ''}</span><span class="nm">${esc(core.name(u))}</span>${bars(u)}</button>`).join('') + '</div></div>').join('') + '</div>' + crew(T, side, known) + '</section>'; }).join('');
+        + L.units.map(u => `<button class="unit" data-key="${u.key}"><span class="shot"><span class="u" style="${pos(u.body.i)}"></span>${u.gun !== u.body ? `<span class="u gun" style="${pos(u.gun.i)}"></span>` : ''}${u.mv !== u.body.mv ? `<span class="tag">${MV[u.mv]}</span>` : ''}${u.pow ? `<span class="tag pow">${pw(u)[0]}</span>` : ''}</span><span class="nm">${esc(core.name(u))}</span>${bars(u)}</button>`).join('') + '</div></div>').join('') + '</div>' + crew(T, side, known) + '</section>'; }).join('') + town(F, side, known);
 }
 
 let tipKey = '', pinned = false;
@@ -125,6 +153,7 @@ function conTip(el) {
 }
 function showTip(el) {
   if (el.dataset.con) return conTip(el);
+  if (el.dataset.house) return houseTip(el);
   if (tipKey === el.dataset.key) return; hideTip(); tipKey = el.dataset.key; el.classList.add('on'); el.setAttribute('aria-describedby', 'tip');
   const [a, t, l, i] = tipKey.split('.').map(Number), u = roll.factions[a].tiers[t].labs[l].units[i], b = u.body, luck = Math.round((u.L - 1) * 100);
   const diff = (v, w) => { const d = Math.round((v / w - 1) * 100); return d === 0 ? 'same' : d > 200 ? x1(v / w) : (d > 0 ? '+' : '−') + Math.abs(d) + '%'; };
@@ -166,7 +195,7 @@ document.addEventListener('click', async e => {
   const el = e.target.closest('button,a'); if (!el) { if (tipKey) hideTip(); return; }
   const d = el.dataset;
   if (d.do) DO[d.do](el, e);
-  else if (d.key || d.con) { if (tipKey === (d.key || 'con' + d.con) && pinned) hideTip(); else { showTip(el); pinned = true; } }
+  else if (d.key || d.con || d.house) { if (tipKey === (d.key || (d.con ? 'con' + d.con : 'house' + d.house)) && pinned) hideTip(); else { showTip(el); pinned = true; } }
   else if (d.preset) set({ ...PRESETS[d.preset][1], seed: c.seed });
   else if (d.saved) load(decode(saved[d.saved]));
   else if (d.fac) { f = +d.fac; draw(); tree$.parentNode.querySelector(`[data-fac="${f}"]`)?.focus({ preventScroll: true }); }
@@ -183,5 +212,5 @@ $('seed').addEventListener('input', e => set({ seed: cleanSeed(e.target.value) }
 $('seed').addEventListener('blur', () => { $('seed').value = c.seed; }); $('code').addEventListener('blur', () => { $('code').value = encode(c); });
 const fromHash = () => { const d = decode(location.hash); if (!d) return false; const k = encode({ ...DEFAULTS, ...d }); if (k === encode(c) && roll) return true; cameFrom = d.seed ? k : ''; load(d); return true; };
 addEventListener('hashchange', () => { if (fromHash()) scrollTo(0, 0); });
-$('off').textContent = ['', 1, 2, 3, 4].map(i => `!bset tweakdefs${i} 0`).join('\n') + '\n$welcome-message';
+$('off').textContent = ['', 1, 2, 3, 4, 5].map(i => `!bset tweakdefs${i} 0`).join('\n') + '\n$welcome-message';
 if (!fromHash()) draw();

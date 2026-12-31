@@ -2,20 +2,21 @@
 import fs from 'node:fs'; import crypto from 'node:crypto'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const R = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), rd = p => fs.readFileSync(path.join(R, p), 'utf8');
 const CAT = JSON.parse(rd('data/catalog.json')), LIMIT = 16384;
-// Only strip what is safe: whole-line comments, indentation, blank lines.
-const squeeze = s => s.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('--')).join('\n') + '\n';
+// Only strip what is safe: whole-line comments, indentation, blank lines, and spaces beside punctuation outside strings.
+const tight = l => l.replace(/\s+--[^"\]]*$/, '').split(/("(?:[^"\\]|\\.)*")/).map((p, i) => i % 2 ? p : p.replace(/ *([,={}()+*<>~\/;]) */g, '$1')).join('').replace(/([,={}()+*<>~\/;]) +(?=")/g, '$1').replace(/" +(?=[,={}()+*<>~\/;])/g, '"');
+const squeeze = s => s.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('--')).map(tight).join('\n') + '\n';
 const M = { air: 'a', hover: 'h', sea: 's', bot: 'b', tank: 't' };
 const kinds = [...new Set(CAT.units.map(u => u.w))];
-const rows = CAT.units.map(u => [u.id, u.n, u.m, u.sub ? 'u' : M[u.mv], kinds.indexOf(u.w) + 1, u.r, u.aa, (u.gun ? 1 : 0) + (u.na ? 2 : 0), u.slots.join('+')].join(',')).join(';');
+const rows = CAT.units.map(u => [u.id, u.n, u.m, u.sub ? 'u' : M[u.mv], kinds.indexOf(u.w) + 1, u.r, u.aa, (u.gun ? 1 : 0) + (u.na ? 2 : 0), Math.round(u.dps), u.slots.join('+')].join(',')).join(';');
 const data = `SL = {}
-local K = { ${kinds.map(k => `"${k}"`).join(', ')} }
+SL.K = { ${kinds.map(k => `"${k}"`).join(', ')} }
 SL.M = { a = "air", h = "hover", s = "sea", u = "sea", b = "bot", t = "tank" }
 function SL.units()
 local o = {}
-for id, n, m, mv, w, r, aa, g, s in (SL.raw .. ";"):gmatch("([^,;]+),([^,;]+),(%d+),(%a),(%d+),(%d+),(%d),(%d),([%d%+]+);") do
+for id, n, m, mv, w, r, aa, g, dps, s in (SL.raw .. ";"):gmatch("([^,;]+),([^,;]+),(%d+),(%a),(%d+),(%d+),(%d),(%d),(%d+),([%d%+]+);") do
 local slots = {}
 for x in s:gmatch("%d+") do slots[#slots + 1] = tonumber(x) end
-o[#o + 1] = { id = id, n = n, m = tonumber(m), mv = SL.M[mv], sub = mv == "u", w = K[tonumber(w)], r = tonumber(r), aa = tonumber(aa), g = g % 2 == 1, na = tonumber(g) > 1, slots = slots }
+o[#o + 1] = { id = id, n = n, m = tonumber(m), mv = SL.M[mv], sub = mv == "u", w = SL.K[tonumber(w)], r = tonumber(r), aa = tonumber(aa), dps = tonumber(dps), g = g % 2 == 1, na = tonumber(g) > 1, slots = slots }
 end
 return o
 end
@@ -34,8 +35,25 @@ for id, m in ("${CAT.bodies.map(b => b.id + M[b.mv].toUpperCase()).join('')}"):g
 return B, W
 end
 `;
+// Names of all buildings, and each tower's guns: name,slots,kind,range,damage,1 if it has a high arc.
+const tower = CAT.builds.map((b, i) => b.slots && [i + 1, b.slots.join('+'), kinds.indexOf(b.w) + 1, b.r, b.dps, b.high].join(',')).filter(Boolean).join(';');
+const called = CAT.builds.map(b => b.n).join(';');
+if (/["\\\n]/.test(tower + called) || CAT.builds.some(b => b.slots && !kinds.includes(b.w))) throw new Error('unsafe tower');
+const towers = `function SL.houses()
+local B, W = SL.builds()
+local i = 0
+for n in SL.called:gmatch("[^;]+") do i = i + 1; local b = B[i]; b.n, b.m = n, UnitDefs[b.id] and tonumber(UnitDefs[b.id].metalcost) or 0 end
+for i, s, w, r, d, h in ("${tower};"):gmatch("(%d+),([%d%+]+),(%d+),(%d+),(%d+),(%d);") do
+local b = B[tonumber(i)]
+b.slots = {}
+for x in s:gmatch("%d+") do b.slots[#b.slots + 1] = tonumber(x) end
+b.w, b.r, b.dps, b.high = SL.K[tonumber(w)], tonumber(r), tonumber(d), h == "1"
+end
+return B
+end
+`;
 if (/["\\\n]/.test(rows)) throw new Error('unsafe name in catalog');
-const slots = [data, squeeze(rd('src/core.lua')), squeeze(rd('src/units.lua')), extra + squeeze(rd('src/builders.lua') + rd('src/labs.lua'))];
+const slots = [data, squeeze(rd('src/core.lua')) + `SL.called = "${called.slice(0, called.length >> 1)}"\n`, squeeze(rd('src/units.lua')), squeeze(extra) + squeeze(rd('src/builders.lua') + rd('src/labs.lua')), `SL.called = SL.called .. "${called.slice(called.length >> 1)}"\n` + squeeze(towers) + squeeze(rd('src/houses.lua'))];
 // The lobby host accepts only A-Z a-z 0-9 - _ here, so no padding.
 const b64 = s => Buffer.from(s, 'utf8').toString('base64url');
 fs.mkdirSync(path.join(R, 'dist'), { recursive: true });

@@ -3,7 +3,7 @@
 **Set up a game: https://apexearth.github.io/apex-randomizer/**
 
 A seeded unit randomizer for Beyond All Reason. Every lab builds new, invented units: known bodies with other
-units' guns, other ways of moving, more or less strength than usual, and special powers. Constructors and buildings stay normal.
+units' guns, other ways of moving, more or less strength than usual, and special powers. Build menus, constructors and buildings change too: power plants, extractors, towers and the rest.
 The page in `docs/` sets it up; the lobby gets a few pasted `!bset tweakdefs…` lines. Nothing to install.
 The commander's description shows the seed. Links in it can't be clicked, so the link goes in the lobby's welcome message.
 The optional widget only posts seed and link in chat.

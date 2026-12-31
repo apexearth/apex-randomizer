@@ -2,7 +2,7 @@
 # Every unit of one seed shoots at its own target, on land and at sea; misses get a second try alone (test/retry.lua).
 # Usage: tools/combat.sh SETUPCODE
 cd "$(dirname "$0")/.."; echo "SL_SETUP = \"$1\"" > dist/combat.lua
-S="dist/combat.lua dist/slot1.lua dist/slot2.lua dist/slot3.lua dist/slot4.lua test/targets.lua"; O="experimentallegionfaction=1 deathmode=neverend"
+S="dist/combat.lua dist/slot1.lua dist/slot2.lua dist/slot3.lua dist/slot4.lua dist/slot5.lua test/targets.lua"; O="experimentallegionfaction=1 deathmode=neverend"
 SEA="--map Nine_Metal_Islands_V1"
 for i in 1 2 3; do python tools/play.py land$i --lua $S --widget test/combat.lua --opt $O sltest_part=$i:3 --timeout 300 --speed 60 & sleep 1; done
 python tools/play.py sea --lua $S --widget test/combat.lua --opt $O sltest_sea=1 $SEA --timeout 300 --speed 60 &

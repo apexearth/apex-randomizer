@@ -112,6 +112,8 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 		com.i18n_en_tooltip = "This game's seed is " .. c.seed
 	end
 end
+-- Towers borrow guns later (houses.lua), from the original units.
+if c.houses > 0 then for _, u in ipairs(SL.units()) do get(u.id) end end
 -- Put the units in last, so nothing above copies a changed one.
 for _, slot in pairs(rolled) do
 	if slot.names then
@@ -131,9 +133,3 @@ for _, slot in pairs(rolled) do
 		end
 	end
 end
--- Normally anti-air guns do nothing to a shield, because no aircraft has one. Here some do.
-for _, d in pairs(UnitDefs) do for _, w in pairs(d.weapondefs or {}) do
-	local m = w.damage
-	if m and n0(m.vtol) > 2 * n0(m.default) and n0(m.vtol) > n0(m.shields) then m.shields = m.vtol end
-end end
-Spring.Echo("[Apex Randomizer] ready, seed " .. c.seed)

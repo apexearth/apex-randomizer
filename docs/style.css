@@ -52,7 +52,7 @@ main > section { display: flex; flex-direction: column; gap: 16px }
 .labs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 22px 28px; border-left: 3px solid var(--line); padding-left: 20px; margin-left: 35px }
 .lab { display: flex; flex-direction: column; gap: 10px } .lab > div:first-child { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 17px } .lab .pic { width: 40px; height: 40px }
 .units { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px }
-.u { display: block; background-image: url(units.webp?v=488e2e75); background-repeat: no-repeat; flex: none; border-radius: 4px }
+.u { display: block; background-image: url(units.webp?v=b61bbf28); background-repeat: no-repeat; flex: none; border-radius: 4px }
 .unit { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0 0 8px; border: 2px solid #345040; border-radius: 6px; background: var(--coal); text-align: left; overflow: hidden; cursor: help; font-weight: 600; font-size: 14px; line-height: 1.15 }
 .maybe .unit { border-style: dashed; border-color: #6b8f78 }
 .unit:hover, .unit.on { border-color: var(--haz); background: #2f5140 }
@@ -78,3 +78,4 @@ footer { padding: 20px 28px; background: var(--deep); color: #b3bfb9; font-size:
 .cons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px 28px } .con { display: flex; gap: 14px; align-items: flex-start } .con > .unit { width: 108px; flex: none } .con > div { flex: 1; min-width: 0 }
 .news { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 } .new { display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; border-radius: 4px; background: var(--coal); font-size: 14px; font-weight: 600; line-height: 1.1 } .new .u { width: 34px; height: 34px }
 @media (max-width: 640px) { .crew { margin-left: 0; padding-left: 12px } }
+.diffs { display: grid; grid-template-columns: 1fr auto; gap: 3px 6px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 1.1; color: #c6cfc9 } .diffs b { color: var(--green) } .diffs .pay { color: var(--haz) }

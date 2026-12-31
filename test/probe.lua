@@ -5,6 +5,9 @@ function widget:Initialize()
 		local k = d.customParams.sl_key
 		if k then Spring.Echo("SLUNIT " .. k .. " " .. d.metalCost .. " " .. d.health .. " " .. d.speed .. " " .. d.name .. " " .. d.customParams.i18n_en_humanname) end
 	end
+	for id, d in pairs(UnitDefs) do local cp = d.customParams
+		if cp.sl_house then Spring.Echo(("SLHOUSE %s %.2f %.2f 0 %.3f %s"):format(d.name, d.metalCost, d.health, d.extractsMetal > 0 and d.extractsMetal * 1000 or d.energyMake > 19 and d.energyMake or 0, cp.i18n_en_humanname)) end
+	end
 	for id, d in pairs(UnitDefs) do
 		local k = d.customParams.sl_con
 		if k then

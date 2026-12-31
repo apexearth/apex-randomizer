@@ -45,7 +45,7 @@ function core.decode(s)
 	for d in s:gsub("^SL1%.", ""):gmatch("(%d+)%.") do n[#n + 1] = tonumber(d) end
 	local b = n[11]
 	return { n = n, tiers = n[1], power = n[2], weapons = n[3], moves = n[4], powers = n[5], spread = n[6], size = n[7] * 10, per = n[8], labs = n[9], factions = n[10],
-		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, shields = n[14] or 0, seed = seed ~= "surprise" and seed or nil }
+		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, shields = n[14] or 0, houses = n[15] or 0, seed = seed ~= "surprise" and seed or nil }
 end
 
 function core.encode(c) return "SL1." .. table.concat(c.n, ".") .. "." .. c.seed end
@@ -218,4 +218,4 @@ function core.conName(u, t, name)
 	n[#n + 1] = w:find("Constr") and w or w .. " Builder"
 	return table.concat(n, " ")
 end
-SL.core = core
+SL.core, SL.num, SL.hash, SL.filter, SL.bubble, SL.pword = core, num, hash, filter, bubble, pword

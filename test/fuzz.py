@@ -10,16 +10,16 @@ sys.path.insert(0, str(R / "tools"))
 from play import DATA
 G = DATA / "games/BAR.sdd"
 JETS = " ".join(re.findall(r'^\t\[?"?([a-z][a-z0-9_]+)"?\]? *= *\{', (G / "luaui/configs/airjet_effects.lua").read_text(encoding="utf-8"), re.M))
-slots = [(R / f"dist/slot{i}.lua").read_text(encoding="utf-8") for i in range(1, 5)]
+slots = [(R / f"dist/slot{i}.lua").read_text(encoding="utf-8") for i in range(1, 6)]
 lua = lupa.LuaRuntime(unpack_returned_tuples=True)
-run = lua.eval("""function(defs, legion, setup, a, b, c, d)
+run = lua.eval("""function(defs, legion, setup, a, b, c, d, e5)
   local function fix(t) if type(t) ~= 'table' then return t end local o = {} for k, v in pairs(t) do o[tonumber(k) or k] = fix(v) end return o end
   local env = setmetatable({ Spring = { Echo = function() end } }, { __index = _G })
   env.unpack = table.unpack or unpack
   env.UnitDefs = {}
   for k, f in pairs(defs) do if legion or k:sub(1, 3) ~= "leg" then env.UnitDefs[k] = fix(f()) end end
   env.SL_SETUP = setup
-  for i, s in ipairs({ a, b, c, d }) do
+  for i, s in ipairs({ a, b, c, d, e5 }) do
     local f, e = load(s, "slot" .. i, "t", env)
     if not f then return e end
     local ok, e = xpcall(f, debug.traceback)
@@ -65,6 +65,36 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
     end
   end
   for n, u in pairs(U) do for wn, w in pairs(u.weapondefs or {}) do local m = w.damage or {}; if (tonumber(m.vtol) or 0) > 2 * (tonumber(m.default) or 0) and tonumber(m.shields) ~= tonumber(m.vtol) then bad[#bad + 1] = n .. " " .. wn .. " cannot hurt a shielded plane" end end end
+  local kin, reinvented = {}, 0
+  for n, u in pairs(U) do
+    local cp = u.customparams or {}
+    if cp.sl_house then
+      reinvented = reinvented + 1
+      local say = function(s) bad[#bad + 1] = "building " .. n .. " " .. s end
+      local o = fix(defs[n]()); local ocp = o.customparams or {}
+      for _, k in ipairs({ "metalcost", "health", "buildtime" }) do local v = tonumber(u[k]); if not v or v ~= v or v <= 0 or v ~= env.SL.nice(v) then say(k .. " " .. tostring(u[k])) end end
+      if (tonumber(u.speed) or 0) > (tonumber(o.speed) or 0) or u.canfly or u.movementclass ~= o.movementclass then say("moves") end
+      if cp.sl_key then say("counts as a unit") end
+      if u.icontype ~= n and u.icontype ~= o.icontype then say("icon " .. tostring(u.icontype)) end
+      if cp.armordef ~= ocp.armordef then say("armour " .. tostring(cp.armordef)) end
+      for _, k in ipairs({ "minwaterdepth", "maxwaterdepth", "yardmap", "footprintx", "footprintz" }) do if tostring(u[k]) ~= tostring(o[k]) then say(k .. " " .. tostring(u[k]) .. ", was " .. tostring(o[k])) end end
+      for _, w in pairs(u.weapons or {}) do local ok; for wn in pairs(u.weapondefs or {}) do if wn:lower() == tostring(w.def):lower() then ok = true end end; if not ok then say("gun " .. tostring(w.def)) end end
+      for wn, w in pairs(u.weapondefs or {}) do
+        for k, v in pairs(w.damage or {}) do if tonumber(v) ~= tonumber(v) or tonumber(v) < 0 then say(wn .. " damage " .. tostring(v)) end end
+        if w.weapontype ~= "Shield" and w.range and not (tonumber(w.range) > 0) then say(wn .. " range " .. tostring(w.range)) end
+        local ref = w.customparams and w.customparams.speceffect_def; if ref and not (ref:sub(1, #n + 1) == n .. "_" and u.weapondefs[ref:sub(#n + 2)]) then say("split shot " .. ref) end
+      end
+      -- Same price for the same thing: what it makes for each metal stays near normal.
+      local ratio = tonumber(u.metalcost) / tonumber(o.metalcost)
+      local function per(k) local a, b = tonumber(u[k]) or 0, tonumber(o[k]) or 0; return b > 0 and a / b / ratio or nil end
+      for _, k in ipairs({ "energymake", "extractsmetal", "tidalgenerator", "workertime" }) do local x = per(k); if x and tonumber(o.metalcost) > 20 and not (n:sub(4) == "win") and (x > 1.75 or x < 0.4) then say(k .. " for its price is " .. x) end end
+      if tonumber(o.extractsmetal) and tonumber(o.extractsmetal) > 0 then local t = tostring(ocp.metal_extractor); kin[t] = kin[t] or {}; kin[t][string.format("%.3f", u.extractsmetal / o.extractsmetal)] = n end
+      if n:sub(4) == "solar" then kin.solar = kin.solar or {}; kin.solar[string.format("%.3f", u.energyupkeep / o.energyupkeep)] = n end
+    end
+  end
+  for k, t in pairs(kin) do local a = 0; for _ in pairs(t) do a = a + 1 end; if a > 1 then bad[#bad + 1] = "factions differ in " .. k end end
+  local wants = tonumber(setup:match("^SL1" .. ("%.%d+"):rep(14) .. "%.(%d+)%.")) or 0
+  if wants == 0 and reinvented > 0 or wants == 100 and reinvented < 100 then bad[#bad + 1] = reinvented .. " buildings reinvented at " .. wants end
   local BI, own = {}, {}
   for _, b in ipairs((env.SL.builds())) do BI[b.id] = b end
   for n, u in pairs(U) do
@@ -116,7 +146,7 @@ defs = lua.table_from({m[1]: lua.eval("function() return " + m[2] + " end") for 
 fails = 0
 for i in range(FROM, FROM + N):
     q = random.Random(i); p = lambda a, b, s=1: q.randrange(a, b + 1, s)
-    more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}."
+    more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}."
     code = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' and i == FROM else f"SL1.{p(1,6)}.{p(15,80,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(10,40,5)}.{p(4,12)}.{p(1,3)}.{p(1,3)}.{p(0,31)}.{more}fuzz-{i}"
     e = run(defs, q.random() < 0.5 and code.split(".")[1] != "9", code, *slots)
     if e:

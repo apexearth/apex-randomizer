@@ -78,3 +78,4 @@ footer { padding: 20px 28px; background: var(--deep); color: #b3bfb9; font-size:
 .cons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px 28px } .con { display: flex; gap: 14px; align-items: flex-start } .con > .unit { width: 108px; flex: none } .con > div { flex: 1; min-width: 0 }
 .news { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 } .new { display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; border-radius: 4px; background: var(--coal); font-size: 14px; font-weight: 600; line-height: 1.1 } .new .u { width: 34px; height: 34px }
 @media (max-width: 640px) { .crew { margin-left: 0; padding-left: 12px } }
+.diffs { display: grid; grid-template-columns: 1fr auto; gap: 3px 6px; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 1.1; color: #c6cfc9 } .diffs b { color: var(--green) } .diffs .pay { color: var(--haz) }

@@ -21,6 +21,13 @@ for (const f of process.argv.slice(2)) {
     const ok = page === game && near(+m[5], u.metal, 0.002) && near(+m[6], u.hp, 0.01) && near(+m[7], u.sp, 0.02) && near(+m[8], u.wt, 0.02) && (!u.odd || C.conName(u) === m[9].trim());
     if (!ok) { off++; if (eg.length < 4) eg.push(m[0] + '\n   PAGE ' + [C.conName(u), u.metal, u.hp, u.sp, u.wt].join(' ') + ' | ' + page); }
   }
+  let houses = 0;
+  for (const m of t.matchAll(/SLHOUSE (\w+) ([\d.]+) ([\d.]+) ([\d.]+) ([\d.]+) ([^\r\n]+)/g)) {
+    const u = C.house(cfg, m[1]), near = (a, b, p) => Math.abs(a - b) <= Math.max(1.01, Math.abs(b) * p); houses++;
+    const ok = u.odd && C.houseName(u) === m[6].trim() && near(+m[2], u.metal, 0.002) && near(+m[3], u.hp, 0.01) && (!+m[4] || near(+m[4], u.r, 0.02)) && (!+m[5] || near(+m[5], u.out, 0.02));
+    if (!ok) { off++; if (eg.length < 8) eg.push(m[0] + '\n   PAGE ' + [C.houseName(u), u.metal, u.hp, u.r, u.out].join(' ')); }
+  }
+  if (cfg.houses) { const n = JSON.parse(fs.readFileSync(new URL('../data/catalog.json', import.meta.url), 'utf8')).builds.filter(b => C.house(cfg, b.id).odd).length; if (n !== houses) { off++; eg.push(`${houses} reinvented buildings in the game, ${n} on the page`); } console.log(`   ${houses} reinvented buildings compared`); }
   if ((cfg.menus || cfg.builders) && !cons) { off++; eg.push('no builders in the log'); }
   if (cons) console.log(`   ${cons} builders compared`);
   console.log(off || seen.size !== Object.keys(want).length ? 'DIFFERENT' : 'SAME', code, `${n} units in game, ${Object.keys(want).length} on page, ${off} differ`); eg.forEach(e => console.log('  ', e));

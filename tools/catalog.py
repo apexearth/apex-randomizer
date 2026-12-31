@@ -117,13 +117,28 @@ def job(d, k):
 def weapons_ground(d): return any(not w["aa"] for w in weapons(d))
 
 
+def does(d, j):
+    cp = sub(d, "customparams"); o = {}
+    if j == "m": o["out"] = round(num(d.get("extractsmetal")) * 1000, 1)
+    if j == "c": o["out"] = round(num(cp.get("energyconv_capacity"))); o["eff"] = num(cp.get("energyconv_efficiency"))
+    if j == "s": o["out"] = round(max(num(d.get("energystorage")), num(d.get("metalstorage"))))
+    if j == "n": o["out"] = round(num(d.get("workertime"))); o["r"] = round(num(d.get("builddistance")))
+    if j == "e": o["out"] = round(max(0, num(d.get("energymake"))) + max(0, -num(d.get("energyupkeep"))))
+    if j in "ru": o["r"] = round(max(num(d.get(x)) for x in ("radardistance", "radardistancejam", "sonardistance", "seismicdistance")) if not cp.get("shield_radius") else num(cp["shield_radius"]))
+    ws = weapons(d)
+    if j in "gat" and ws and not any(true(w.get("stockpile")) for w in sub(d, "weapondefs").values()):
+        main = max(ws, key=lambda w: w["dps"]); mine = [w for w in ws if w["d"] == main["d"]]
+        o.update(slots=[w["slot"] for w in mine], w="Stun" if main["emp"] else main["t"], r=round(main["r"]), dps=round(sum(w["dps"] for w in mine)), high=int(any("_high" in w["d"] for w in ws)))
+    return o
+
+
 builds = []
 for k in sorted({o for l in labs if "con" in l for o in low(D[l["con"]]["buildoptions"])}):
     d = D.get(k)
     if not d or num(d.get("speed")) or d.get("buildoptions") or k not in names: continue
     j = job(d, k); cp = sub(d, "customparams"); geo = "geo" in str(d.get("yardmap", "")).lower() or bool(cp.get("geothermal"))
     free = j == "e" and not (geo or num(d.get("windgenerator")) or num(d.get("tidalgenerator")))
-    builds.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), t=1 if k in first else 2, j=j, wet=int(num(d.get("minwaterdepth")) > 0 or k[3:5] == "uw"), free=int(free), pic=str(d.get("buildpic") or k + ".dds")))
+    builds.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), t=1 if k in first else 2, j=j, wet=int(num(d.get("minwaterdepth")) > 0 or k[3:5] == "uw"), free=int(free), hp=round(num(d.get("health"))), **does(d, j), pic=str(d.get("buildpic") or k + ".dds")))
 # What no builder may lose: the plain power source of its tier, and everything no other building stands in for.
 for b in builds:
     same = [x for x in builds if x["free"] and x["id"][:3] == b["id"][:3] and x["t"] == b["t"] and x["wet"] == b["wet"]]

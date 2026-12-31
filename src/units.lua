@@ -156,7 +156,7 @@ local function build(u, t)
 		end
 		splitshot(w, g, d, u.gunk)
 		for i = 1, #b.slots do local e = d.weapons[b.slots[i]]; e.def, e.onlytargetcategory, e.badtargetcategory = "slgun", ge.onlytargetcategory, ge.badtargetcategory end
-		cp.maxrange, cp.unitgroup = nil, g.customparams.unitgroup
+		cp.maxrange, cp.unitgroup = nil, not u.fix and g.customparams.unitgroup or cp.unitgroup
 		d.sightdistance = max(n0(d.sightdistance), min(900, n0(w.range) * 0.9))
 		if u.gun.w ~= "Bomb" and d.canfly and not u.fell then d.hoverattack = true; d.airstrafe = true end
 	end
@@ -182,7 +182,7 @@ local function build(u, t)
 	cp.armordef = u.mv == "air" and "vtol" or u.mv == "sea" and b.sub and "subs" or "standard"
 	cp.i18n_en_tooltip = (u.mv == "air" and "Flies" or u.mv == "hover" and "Hovers" or u.mv == "sea" and "Sails" or "Ground") .. ", " .. (u.gun.aa == 1 and "anti-air" or u.gun.w:lower()) .. (u.gun ~= b and " from " .. u.gun.n or "") .. (u.pow and ". Power: " .. SL.ptext(u) or "")
 	d.name = u.name
-	SL.dry(d, u.mv)
+	if not u.fix then SL.dry(d, u.mv) end
 	SL.tidy(d)
 	return d
 end
