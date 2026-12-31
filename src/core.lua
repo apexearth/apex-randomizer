@@ -55,8 +55,11 @@ local function stats(c, u)
 	u.metal = max(10, nice(b.m * k * (c.fair and L * (u.pow and 1.15 or 1) or 1)))
 	local n = b.m * k / g.m
 	if n > 4 then n = 4 + (n - 4) * 0.3 end
-	u.gunk = (g == b and k or n) * q
-	u.hpk = k * q * (flew and 0.6 or fell and 1.6 or 1)
+	-- Cheap units get more for their metal than dear ones; see core.js.
+	local function less(x, p) return x < 1 and x ^ p or x end
+	u.ownk = less(k, 0.75) * q
+	u.gunk = g == b and u.ownk or less(n, 0.75) * q
+	u.hpk = less(k, 0.9) * q * (flew and 0.6 or fell and 1.6 or 1)
 	u.spk = (flew and 2 or fell and 0.4 or u.mv == "hover" and b.mv ~= "hover" and 1.2 or 1)
 end
 

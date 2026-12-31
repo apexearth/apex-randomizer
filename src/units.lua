@@ -126,7 +126,7 @@ local function build(u, t)
 	d.maxthisunit = nil
 	local main = b.slots[1]
 	-- Every gun on it keeps its share, then the main one is swapped if another was drawn.
-	for name, w in pairs(d.weapondefs) do hurt(w, k * u.q); w.customparams = w.customparams or {} end
+	for name, w in pairs(d.weapondefs) do hurt(w, u.ownk); w.customparams = w.customparams or {} end
 	local key = tostring(d.weapons[main].def):lower()
 	local w
 	for name, x in pairs(d.weapondefs) do if name:lower() == key then w = x end end

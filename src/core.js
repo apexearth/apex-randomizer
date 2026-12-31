@@ -84,6 +84,9 @@ export function makeCore(CAT) {
     return Object.assign({ key, body, gun, mv, S: SIZES[pick.s], k: pick.k, pow, luck, hue: r('hue') % 360, beached }, stats(c, body, gun, mv, pick.k, pow, luck, +key.split('.')[1] === c.tiers - 1));
   }
 
+  // Cheap units get more damage and health for each metal than dear ones: across the normal game, at equal range, damage grows
+  // with price^0.75 and health with price^0.9. Shrinking a unit in a straight line would leave it too weak for a cheap tier.
+  const less = (k, p) => k < 1 ? k ** p : k;
   function stats(c, body, gun, mv, k100, pow, luck, last) {
     const k = k100 / 100, L = luck >= 0 ? 1 + luck / 8000 : 1 / (1 - luck / 8000), q = Math.sqrt(L);
     const flew = mv === 'air' && body.mv !== 'air', fell = mv !== 'air' && body.mv === 'air';
@@ -91,7 +94,8 @@ export function makeCore(CAT) {
     // A borrowed gun hits as hard as its old owner's would at this price.
     let g = gun === body ? k : body.m * k / gun.m;
     if (gun !== body && g > 4) g = 4 + (g - 4) * 0.3;   // big bodies get less out of a small gun
-    let hp = nice(body.hp * k * q * (flew ? 0.6 : fell ? 1.6 : 1));
+    g = less(g, 0.75);
+    let hp = nice(body.hp * less(k, 0.9) * q * (flew ? 0.6 : fell ? 1.6 : 1));
     if (pow === 'learn' && last) hp = nice(hp * 1.25);
     const dps = gun.dps * g * q * (pow === 'twin' ? 1.3 : 1);
     const sp = body.sp * (flew ? 2 : fell ? 0.4 : mv === 'hover' && body.mv !== 'hover' ? 1.2 : 1);

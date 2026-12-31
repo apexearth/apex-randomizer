@@ -93,7 +93,7 @@ def main():
         a.keep = str(BARAI / "matches/shuffled-labs")
     a.peer = int(a.peer)
     head, live = engines_running()
-    if head >= 6 or (live and head >= 2):
+    if head >= 6 or (live and head >= 4):
         sys.exit(f"too many engines already running: {head} headless, {live} with a window")
     w = ROOT / ".run" / a.name
     for d in ("LuaUI", "demos"):
