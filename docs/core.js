@@ -100,7 +100,7 @@ export function makeCore(CAT) {
     const dps = gun.dps * g * q * (pow === 'twin' ? 1.3 : 1);
     const sp = body.sp * (flew ? 2 : fell ? 0.4 : mv === 'hover' && body.mv !== 'hover' ? 1.2 : 1);
     const sp2 = gun.w === 'Bomb' && gun !== body ? Math.max(150, sp) : sp;
-    return { metal, hp, dps: Math.round(dps * 10) / 10, sp: sp2 < 10 ? Math.round(sp2 * 10) / 10 : Math.round(sp2), rng: gun.r, gunk: g * q, q, L };
+    return { metal, energy: nice(body.e * k), hp, dps: Math.round(dps * 10) / 10, sp: sp2 < 10 ? Math.round(sp2 * 10) / 10 : Math.round(sp2), rng: gun.r, gunk: g * q, q, L };
   }
 
   function roll(cfg) {

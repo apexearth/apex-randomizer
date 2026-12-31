@@ -52,11 +52,14 @@ main > section { display: flex; flex-direction: column; gap: 16px }
 .labs { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 22px 28px; border-left: 3px solid var(--line); padding-left: 20px; margin-left: 35px }
 .lab { display: flex; flex-direction: column; gap: 10px } .lab > div:first-child { display: flex; gap: 10px; align-items: center; font-weight: 700; font-size: 17px } .lab .pic { width: 40px; height: 40px }
 .units { display: grid; grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 8px }
-.u { display: block; background-image: url(units.webp?v=94e139e6); background-repeat: no-repeat; flex: none; border-radius: 4px }
+.u { display: block; background-image: url(units.webp?v=e6456003); background-repeat: no-repeat; flex: none; border-radius: 4px }
 .unit { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 0 0 8px; border: 2px solid #345040; border-radius: 6px; background: var(--coal); text-align: left; overflow: hidden; cursor: help; font-weight: 600; font-size: 14px; line-height: 1.15 }
 .maybe .unit { border-style: dashed; border-color: #6b8f78 }
 .unit:hover, .unit.on { border-color: var(--haz); background: #2f5140 }
-.unit > span:last-child { padding: 0 8px }
+.nm { padding: 0 8px; flex: 1 }
+.bars { display: grid; grid-template-columns: auto 1fr; gap: 3px 6px; align-items: center; padding: 0 8px; font-size: 12px; font-weight: 500; line-height: 1; color: #c6cfc9 }
+.bars i { height: 6px; border-radius: 3px; background: #17261e; overflow: hidden } .bars b { display: block; height: 100%; border-radius: 3px; background: var(--green) } .bars .cost { background: var(--haz) }
+.key { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0 0 4px; font-size: 14px; color: #c6cfc9 } .key i { display: inline-block; width: 18px; height: 6px; margin-right: 6px; border-radius: 3px; vertical-align: middle; background: var(--green) } .key .cost { background: var(--haz) }
 .shot { display: block; position: relative; width: 100%; aspect-ratio: 1.15; overflow: hidden } .shot > .u:first-child { width: 100%; aspect-ratio: 1; border-radius: 0 }
 .shot .gun { position: absolute; right: 4px; bottom: 4px; width: 34%; aspect-ratio: 1; border: 2px solid #fff }
 .tag { position: absolute; left: 4px; background: var(--go); color: #fff; font-weight: 700; font-size: 13px; padding: 0 6px; border-radius: 4px; top: 4px } .tag + .tag { top: 25px } .tag.pow { background: var(--haz); color: #1a1a08 }

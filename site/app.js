@@ -89,12 +89,18 @@ function facts() {
   const o = core.odds(c);
   $('facts').innerHTML = [[o.fly + '%', 'of units fly'], [o.gun + '%', 'carry another unit’s gun'], [o.pow + '%', 'have a special power'], [o.plain + '%', 'are normal units you know'], [x1(o.gap), 'best against worst in a lab']].map(([v, k]) => `<div><b>${v}</b>${k}</div>`).join('');
 }
+// Bars on each unit. Half a bar is the middle unit of its tier, a full one is double that or more.
+const BARS = [['Metal', u => u.metal, 1], ['Energy', u => u.energy, 1], ['Health', u => u.hp], ['Damage', u => u.dps], ['Range', u => u.gun.w === 'Bomb' ? 0 : u.rng], ['Speed', u => u.sp]];
+function barsOf(T) {
+  const mid = BARS.map(([, v]) => { const a = T.labs.flatMap(L => L.units).map(v).filter(x => x > 0).sort((x, y) => x - y); return a[a.length >> 1] || 1; });
+  return u => '<span class="bars" aria-hidden="true">' + BARS.map(([n, v, cost], i) => `<span>${n === 'Damage' && u.gun.w === 'Stun' ? 'Stun' : n}</span><i><b${cost ? ' class="cost"' : ''} style="width:${Math.round(Math.min(1, v(u) / mid[i] / 2) * 100)}%"></b></i>`).join('') + '</span>';
+}
 function tree(known) {
   const side = ['arm', 'cor', 'leg'][f], F = roll.factions[f];
-  return F.tiers.map((T, i) => { const who = X[side + (i ? i > 1 ? 'ack' : 'ck' : 'com')] || X.armcom;
+  return F.tiers.map((T, i) => { const who = X[side + (i ? i > 1 ? 'ack' : 'ck' : 'com')] || X.armcom, bars = barsOf(T);
     return `<section class="tier"><div class="who"><span class="u" role="img" aria-label="${i ? 'Constructor' : 'Commander'}" style="${pos(who.i)}"></span><div><h3>Tier ${i + 1}</h3>${i ? 'Tier ' + i + ' constructors' : 'Your commander'} can build ${T.labs.length > 1 ? 'these labs' : 'this lab'}. Units cost around ${fmt(T.price)} metal.</div></div><div class="labs">`
       + T.labs.map(L => `<div class="lab"><div><span class="u pic" style="${pos(labPic(side, i, L.l, L.wet))}"></span>${L.wet ? 'Shipyard' : 'Lab ' + 'ABC'[L.l]} ${known ? 'builds' : 'might build'}</div><div class="units">`
-        + L.units.map(u => `<button class="unit" data-key="${u.key}"><span class="shot"><span class="u" style="${pos(u.body.i)}"></span>${u.gun !== u.body ? `<span class="u gun" style="${pos(u.gun.i)}"></span>` : ''}${u.mv !== u.body.mv ? `<span class="tag">${MV[u.mv]}</span>` : ''}${u.pow ? `<span class="tag pow">${POW[u.pow][0]}</span>` : ''}</span><span>${esc(core.name(u))}</span></button>`).join('') + '</div></div>').join('') + '</div></section>'; }).join('');
+        + L.units.map(u => `<button class="unit" data-key="${u.key}"><span class="shot"><span class="u" style="${pos(u.body.i)}"></span>${u.gun !== u.body ? `<span class="u gun" style="${pos(u.gun.i)}"></span>` : ''}${u.mv !== u.body.mv ? `<span class="tag">${MV[u.mv]}</span>` : ''}${u.pow ? `<span class="tag pow">${POW[u.pow][0]}</span>` : ''}</span><span class="nm">${esc(core.name(u))}</span>${bars(u)}</button>`).join('') + '</div></div>').join('') + '</div></section>'; }).join('');
 }
 
 let tipKey = '', pinned = false;
@@ -103,7 +109,7 @@ function showTip(el) {
   if (tipKey === el.dataset.key) return; hideTip(); tipKey = el.dataset.key; el.classList.add('on'); el.setAttribute('aria-describedby', 'tip');
   const [a, t, l, i] = tipKey.split('.').map(Number), u = roll.factions[a].tiers[t].labs[l].units[i], b = u.body, luck = Math.round((u.L - 1) * 100);
   const diff = (v, w) => { const d = Math.round((v / w - 1) * 100); return d === 0 ? 'same' : d > 200 ? x1(v / w) : (d > 0 ? '+' : '−') + Math.abs(d) + '%'; };
-  const stats = [['Metal', fmt(u.metal), diff(u.metal, b.m)], ['Health', fmt(u.hp), diff(u.hp, b.hp)], ['Damage a second', u.gun.w === 'Stun' ? 'stuns' : fmt(u.dps), u.gun.w === 'Stun' || b.w === 'Stun' ? '' : diff(u.dps, b.dps)], ['Range', u.gun.w === 'Bomb' ? 'overhead' : u.rng, u.gun.w === 'Bomb' ? '' : diff(u.rng, b.r)], ['Speed', Math.round(u.sp), diff(u.sp, b.sp)]];
+  const stats = [['Metal', fmt(u.metal), diff(u.metal, b.m)], ['Energy', fmt(u.energy), diff(u.energy, b.e)], ['Health', fmt(u.hp), diff(u.hp, b.hp)], ['Damage a second', u.gun.w === 'Stun' ? 'stuns' : fmt(u.dps), u.gun.w === 'Stun' || b.w === 'Stun' ? '' : diff(u.dps, b.dps)], ['Range', u.gun.w === 'Bomb' ? 'overhead' : u.rng, u.gun.w === 'Bomb' ? '' : diff(u.rng, b.r)], ['Speed', Math.round(u.sp), diff(u.sp, b.sp)]];
   $('tip').innerHTML = `<h3>${esc(core.name(u))}</h3><div class="dim">Tier ${t + 1}${u.gun.aa ? ', shoots only aircraft' : ''}</div><div><b>${esc(b.n)} body</b>, ${u.k === 100 ? 'as strong as usual' : x1(u.k / 100) + ' its usual strength and price'}</div><div><b>${u.gun.w} weapon</b>, ${u.gun === b ? 'its own' : 'taken from ' + esc(u.gun.n)}</div><div><b>${MV[u.mv]}</b>, ${u.mv === b.mv ? 'as normal' : 'used to ' + USED[b.mv]}</div>`
     + (u.pow ? `<div><b>${POW[u.pow][0]}</b>, ${POW[u.pow][1]}</div>` : '') + `<div><b>${luck > 0 ? '+' : ''}${luck}% strength</b>, ${Math.abs(luck) < 4 ? 'average for its tier' : luck > 0 ? 'strong for its tier' : 'weak for its tier'}</div>`
     + `<table>${stats.map(([k, v, d]) => `<tr><th>${k}</th><td>${v}</td><td>${d}</td></tr>`).join('')}</table><div class="dim">${c.seed ? '' : 'Just an example, not a promise. '}Changes are against the normal ${esc(b.n)}.</div>`;

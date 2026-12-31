@@ -79,7 +79,7 @@ for k in sorted(D):
     ws = [w for w in weapons(d)]
     if not ws or true(d.get("kamikaze")): skipped.append(k); continue
     main = max(ws, key=lambda w: w["dps"]); mine = [w for w in ws if w["d"] == main["d"]]
-    rows.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), hp=round(num(d["health"])), sp=round(num(d["speed"]), 1), mv=move(d), t=tech(d),
+    rows.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), hp=round(num(d["health"])), sp=round(num(d["speed"]), 1), mv=move(d), t=tech(d),
                      w="Stun" if main["emp"] and main["t"] != "Bomb" else main["t"], wd=main["d"], slots=[w["slot"] for w in mine], r=round(main["r"]), dps=round(sum(w["dps"] for w in mine), 1), aa=int(main["aa"]), gun=int(not main["drone"]), drone=int(any(w["drone"] for w in ws)), na=int(cannot_aim(d, k, [w["slot"] for w in mine])),
                      sub=int(str(d.get("movementclass", "")).upper().startswith("UBOAT")), mc=str(d.get("movementclass", "")).upper(), pic=str(d.get("buildpic") or k + ".dds")))
 labs = [dict(id=k, n=names.get(k, k), t=tech(d), mv=(lambda mv: max(set(mv), key=mv.count))([move(D[o.lower()]) for o in lst(d["buildoptions"]) if o.lower() in D] or ["bot"]),
