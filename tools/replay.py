@@ -6,11 +6,11 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import play
 
-args = sys.argv[1:]
+args = [a for a in sys.argv[1:] if a != "--gently"]
 wait = 600
 if args[:1] == ["--timeout"]:
     wait, args = int(args[1]), args[2:]
-BELOW_NORMAL = 0x4000
+BELOW_NORMAL = 0x4000 if "--gently" in sys.argv else 0
 jobs = []
 for i, d in enumerate(args):
     src = Path(d) if Path(d).exists() else play.DATA / "demos" / d

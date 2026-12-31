@@ -168,6 +168,8 @@ local function build(u, t)
 	if u.pow then power[u.pow](d, u, w, t); cp.sl_power = u.pow end
 	if c.color and (u.gun ~= b or u.pow) and w.weapontype ~= "Flame" then w.rgbcolor = tint(u.hue); if w.rgbcolor2 then w.rgbcolor2 = tint(u.hue + 40) end end
 	cp.i18n_en_humanname, cp.sl_key, cp.sl_body = u.name, u.key, b.id
+	-- The game knows aircraft and submarines by a list of names, and anti-air guns do next to nothing to any other name.
+	cp.armordef = u.mv == "air" and "vtol" or u.mv == "sea" and b.sub and "subs" or "standard"
 	cp.i18n_en_tooltip = (u.mv == "air" and "Flies" or u.mv == "hover" and "Hovers" or u.mv == "sea" and "Sails" or "Ground") .. ", " .. (u.gun.aa == 1 and "anti-air" or u.gun.w:lower()) .. (u.gun ~= b and " from " .. u.gun.n or "") .. (u.pow and ". Power: " .. SL.PTEXT[u.pow] or "")
 	d.name = u.name
 	SL.tidy(d)

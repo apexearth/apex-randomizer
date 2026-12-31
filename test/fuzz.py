@@ -49,6 +49,7 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
       for _, k in ipairs({ "metalcost", "health", "energycost", "buildtime" }) do if tonumber(u[k]) ~= env.SL.nice(tonumber(u[k])) then bad[#bad + 1] = n .. " " .. k .. " not round " .. u[k] end end
       if tonumber(u.speed) >= 10 and tonumber(u.speed) % 1 ~= 0 then bad[#bad + 1] = n .. " speed " .. u.speed end
       for wn, w in pairs(u.weapondefs) do local k = tostring(w.name) .. "|" .. tostring(w.weapontype); if most[k] and dear(w, 5) > most[k] * 1.45 + 0.02 then bad[#bad + 1] = n .. " " .. wn .. " pays " .. dear(w, 5) .. " energy a damage, normally " .. most[k] end end
+      if (u.canfly and true or false) ~= (cp.armordef == "vtol") then bad[#bad + 1] = n .. " counts as " .. tostring(cp.armordef) .. " for anti-air guns" end
       if not cp.i18n_en_tooltip then bad[#bad + 1] = n .. " no description" end
       if u.icontype ~= cp.sl_body then bad[#bad + 1] = n .. ' icon ' .. tostring(u.icontype) end
       if u.canfly and u.movementclass then bad[#bad + 1] = n .. " flies and drives" end
