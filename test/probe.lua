@@ -5,6 +5,14 @@ function widget:Initialize()
 		local k = d.customParams.sl_key
 		if k then Spring.Echo("SLUNIT " .. k .. " " .. d.metalCost .. " " .. d.health .. " " .. d.speed .. " " .. d.name .. " " .. d.customParams.i18n_en_humanname) end
 	end
+	for id, d in pairs(UnitDefs) do
+		local k = d.customParams.sl_con
+		if k then
+			local m = {}
+			for _, b in pairs(d.buildOptions) do local x = UnitDefs[b]; if not (x.buildOptions and #x.buildOptions > 0) then m[#m + 1] = x.name end end
+			Spring.Echo("SLCON " .. k .. "." .. (d.name:match("^sl(...)") or d.name:sub(1, 3)) .. " " .. d.metalCost .. " " .. d.health .. " " .. d.speed .. " " .. d.buildSpeed .. " " .. tostring(d.customParams.i18n_en_humanname) .. " |" .. table.concat(m, " "))
+		end
+	end
 	for _, n in ipairs({ "armcom", "armlab", "armck", "armalab", "armack", "armshltx", "slarm2armack", "slarm30" }) do
 		local d = UnitDefNames[n]
 		if d then

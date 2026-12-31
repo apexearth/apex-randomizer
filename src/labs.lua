@@ -1,5 +1,3 @@
-local core, floor, max, min = SL.core, math.floor, math.max, math.min
-local c, code, copy, n0, get, mul, build = unpack(SL.k)
 -- Which lab holds which slot: the game's own labs first, copies of its biggest ones after that.
 local LAB = { arm = { { "armlab", "armvp", "armhp", "armsy" }, { "armalab", "armavp", "armaap", "armasy" }, { "armshltx" } },
 	cor = { { "corlab", "corvp", "corhp", "corsy" }, { "coralab", "coravp", "coraap", "corasy" }, { "corgant" } },
@@ -14,6 +12,11 @@ for n in JETS:gmatch("%S+") do jet[n] = true end
 
 local rolled = {}
 core.roll(c, SL.units(), function(f, t, l, i, u, p) rolled[f .. "." .. t .. "." .. l .. "." .. i] = { u, p } end)
+
+-- Bodies are copied before any constructor changes, and each builder's new menu waits here until the labs are named.
+local menus = {}
+if c.menus + c.builders > 0 then local _, W = SL.builds() for i = 1, #W do get(W[i].id) end end
+local MAIN = { ck = 1, cv = 1, ca = 1, ch = 1, cs = 1, csa = 1, navyconship = 1, spcon = 1, ack = 1, acv = 1, aca = 1, acsub = 1, anavyconsub = 1 }
 
 local yards = c.labs + (c.water and 1 or 0)
 for si, side in ipairs({ "arm", "cor", "leg" }) do
@@ -48,6 +51,13 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 							x.customparams.i18n_en_tooltip = "Builds Tier " .. (t + 1) .. " structures and labs"
 							UnitDefs[con] = x
 						end
+					end
+					if MAIN[o:sub(4)] and not menus[con] and c.menus + c.builders > 0 then
+						local u = core.builder(c, f, t, l, o, get(o).buildoptions)
+						menus[con] = u.menu
+						local x = u.odd and wear(t >= 2 and UnitDefs[con] or get(o), u, t) or UnitDefs[con]
+						x.customparams.sl_con = f .. "." .. t .. "." .. l
+						UnitDefs[con] = x
 					end
 					opts[#opts + 1] = con
 					cons[t][#cons[t] + 1] = { con, o }
@@ -91,7 +101,7 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 		-- Builders keep everything they had except the old labs, and get the new ones for their tier and the next.
 		local function rebuild(id, from, a, b)
 			local o = {}
-			for _, x in ipairs(get(from).buildoptions or {}) do if not factory[x] then o[#o + 1] = x end end
+			for _, x in ipairs(menus[id] or get(from).buildoptions or {}) do if not factory[x] then o[#o + 1] = x end end
 			for _, t in ipairs({ a, b }) do for _, x in ipairs(labname[t] or {}) do o[#o + 1] = x end end
 			UnitDefs[id].buildoptions = o
 		end

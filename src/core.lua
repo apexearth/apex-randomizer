@@ -40,7 +40,7 @@ function core.decode(s)
 	for d in s:gsub("^SL1%.", ""):gmatch("(%d+)%.") do n[#n + 1] = tonumber(d) end
 	local b = n[11]
 	return { n = n, tiers = n[1], power = n[2], weapons = n[3], moves = n[4], powers = n[5], spread = n[6], size = n[7] * 10, per = n[8], labs = n[9], factions = n[10],
-		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, seed = seed ~= "surprise" and seed or nil }
+		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, seed = seed ~= "surprise" and seed or nil }
 end
 
 function core.encode(c) return "SL1." .. table.concat(c.n, ".") .. "." .. c.seed end
@@ -154,5 +154,60 @@ function core.roll(c, U, each)
 			p = min(100000, div(p * c.power, 10))
 		end
 	end
+end
+
+local QUICK, CONPOW = { 60, 75, 90, 100, 115, 130, 160, 200 }, { "cloak", "regen", "jam", "shield" }
+-- The main constructor of a lab and what it builds; see builder in core.js. own: its name; list: what it builds now.
+function core.builder(c, f, t, l, own, list)
+	local st = hash(hash({ 1, 2, 3, 4 }, c.seed), "con" .. f .. "." .. t .. "." .. l)
+	local function r(k) return num(hash(st, k)) end
+	local wet, B, W = l == c.labs, SL.builds()
+	local function from(id) local s = id:sub(1, 3) if c.mix then return c.legion or s ~= "leg" end return s == SIDES[f + 1] end
+	local u = { body = own, q = 100 }
+	for i = 1, #W do if W[i].id == own then u.mv, u.was = W[i].mv, W[i].mv end end
+	if r("odd") % 100 < c.builders then
+		if u.mv ~= "air" then
+			local pool = filter(W, function(b) return from(b.id) and (b.mv == "sea") == wet end)
+			local b = pool[r("body") % #pool + 1]
+			u.body, u.mv = b.id, b.mv
+		end
+		local mv = u.mv
+		u.q = QUICK[r("quick") % 8 + 1]
+		if mv ~= "air" and r("move") % 100 < 35 then u.mv = (mv == "hover" or r("how") % 3 < 2) and "air" or "hover"; u.moved = true end
+		if r("pow") % 100 < 35 then u.pow = CONPOW[r("kind") % 4 + 1] end
+	end
+	u.odd = u.body ~= own or u.q ~= 100 or u.pow or u.mv ~= u.was
+	local T, have, by, mine, menu = t < 1 and 1 or 2, {}, {}, {}, {}
+	for i = 1, #B do by[B[i].id] = B[i] end
+	for i = 1, #list do local b = by[list[i]] if b then mine[#mine + 1] = b; have[b.id] = true end end
+	for j = 1, #mine do
+		local b = mine[j]
+		local k = j - 1
+		menu[j] = b
+		if not b.must and r(k .. "x") % 100 < c.menus then
+			local tier = r(k .. "t") % 10 < 7 and T or 3 - T
+			local cand = filter(B, function(x) return from(x.id) and not x.must and x.wet == b.wet and x.t == tier and (T > 1 or not x.big) and not have[x.id] end)
+			if r(k .. "j") % 10 < 5 then
+				local like = filter(cand, function(x) return x.j == b.j end)
+				if #like > 0 then cand = like end
+			end
+			if #cand > 0 then menu[j] = cand[r(k .. "p") % #cand + 1]; have[menu[j].id] = true end
+		end
+	end
+	for _, j in ipairs({ "g", "a" }) do for w = 0, 1 do
+		local function is(x) return x.j == j and x.wet == (w == 1) end
+		if #filter(menu, is) == 0 then for i = 1, #mine do if is(mine[i]) then menu[i] = mine[i]; break end end end
+	end end
+	u.menu = {}
+	for i = 1, #menu do u.menu[i] = menu[i].id end
+	return u
+end
+function core.conName(u, t, name)
+	local w = name:gsub("^Legion ", ""):gsub("^Advanced ", "")
+	local n = { "Tier " .. (t + 1), u.q > 150 and "Hasty" or u.q > 110 and "Quick" or u.q < 80 and "Lazy" or nil }
+	n[#n + 1] = PWORD[u.pow]
+	if u.moved then n[#n + 1] = MWORD[u.mv] end
+	n[#n + 1] = w:find("Constr") and w or w .. " Builder"
+	return table.concat(n, " ")
 end
 SL.core = core

@@ -85,8 +85,70 @@ for k in sorted(D):
 labs = [dict(id=k, n=names.get(k, k), t=tech(d), mv=(lambda mv: max(set(mv), key=mv.count))([move(D[o.lower()]) for o in lst(d["buildoptions"]) if o.lower() in D] or ["bot"]),
              m=round(num(d["metalcost"])), wt=num(d.get("workertime")), opts=[o.lower() for o in lst(d["buildoptions"])], pic=str(d.get("buildpic") or k + ".dds")) for k, d in sorted(factories.items()) if k in names]
 extra = [dict(id=k, n=names[k], pic=str(D[k].get("buildpic") or k + ".dds")) for k in ("armcom", "corcom", "legcom", "armck", "corck", "legck", "armack", "corack", "legack") if k in D]
+# Each lab's main constructor, everything those constructors build, and every body a constructor could wear.
+low = lambda t: [o.lower() for o in lst(t)]
+MAIN = {}
+for l in labs:
+    b = [o for o in l["opts"] if re.fullmatch(r"...(a?c[kva]|ch|cs|csa|navyconship|spcon|acsub|anavyconsub)", o)]
+    if b: l["con"] = MAIN[l["id"]] = b[0]
+first = {o for l in labs if l["t"] < 2 and "con" in l for o in low(D[l["con"]]["buildoptions"])}
+
+
+def job(d, k):
+    """What a building is for: one letter."""
+    cp = sub(d, "customparams"); ws = [w for w in sub(d, "weapondefs").values() if not sub(w, "customparams").get("bogus")]; g = str(cp.get("unitgroup", ""))
+    if num(d.get("extractsmetal")): return "m"
+    if num(cp.get("energyconv_capacity")): return "c"
+    if true(d.get("builder")): return "n"
+    if g == "antinuke" or any(num(w.get("interceptor")) == 1 and w.get("weapontype") != "Shield" for w in ws): return "k"
+    if num(d.get("energymake")) > 19 or num(d.get("windgenerator")) or num(d.get("tidalgenerator")) or num(d.get("energyupkeep")) < 0: return "e"
+    if any(w.get("weapontype") == "Shield" for w in ws): return "u"
+    if "juno" in k or cp.get("istargetingupgrade") or num(d.get("seismicdistance")): return "u"
+    if any(true(w.get("stockpile")) for w in ws) and g in ("nuke", "emp", "weapon"): return "b" if num(d["metalcost"]) > 1000 else "g"
+    if g == "explo" or true(d.get("kamikaze")): return "w"
+    if ws and any("VTOL" in str(w.get("onlytargetcategory", "")).upper().split() for w in sub(d, "weapons").values()) and not weapons_ground(d): return "a"
+    if weapons(d): return "t" if all(w["t"] == "Torpedo" for w in weapons(d)) else "g"
+    if num(d.get("energystorage")) > 1000 or num(d.get("metalstorage")) > 500: return "s"
+    if num(d.get("radardistance")) > 1000: return "r"
+    if true(cp.get("neutral_when_closed")) or not (num(d.get("radardistance")) or num(d.get("sonardistance")) or num(d.get("radardistancejam")) or cp.get("istargetingupgrade")) and not ws: return "w"
+    return "u"
+
+
+def weapons_ground(d): return any(not w["aa"] for w in weapons(d))
+
+
+builds = []
+for k in sorted({o for l in labs if "con" in l for o in low(D[l["con"]]["buildoptions"])}):
+    d = D.get(k)
+    if not d or num(d.get("speed")) or d.get("buildoptions") or k not in names: continue
+    j = job(d, k); cp = sub(d, "customparams"); geo = "geo" in str(d.get("yardmap", "")).lower() or bool(cp.get("geothermal"))
+    free = j == "e" and not (geo or num(d.get("windgenerator")) or num(d.get("tidalgenerator")))
+    builds.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), t=1 if k in first else 2, j=j, wet=int(num(d.get("minwaterdepth")) > 0 or k[3:5] == "uw"), free=int(free), pic=str(d.get("buildpic") or k + ".dds")))
+# What no builder may lose: the plain power source of its tier, and everything no other building stands in for.
+for b in builds:
+    same = [x for x in builds if x["free"] and x["id"][:3] == b["id"][:3] and x["t"] == b["t"] and x["wet"] == b["wet"]]
+    b["must"] = int(b["j"] in "mcnksrw" or bool(b["free"]) and b["m"] == min(x["m"] for x in same))
+for b in builds:   # at sea the tide is the plain power source
+    if b["j"] == "e" and b["wet"] and num(D[b["id"]].get("tidalgenerator")): b["must"] = 1
+    b.pop("free")
+bodies = []
+
+
+def can_build(d, k):
+    """A body only starts work when its script answers StartBuilding."""
+    f = scripts.get(str(d.get("script") or f"units/{k}.cob").lower().replace("\\", "/"))
+    return bool(f) and "startbuilding" in f.read_bytes().decode("latin-1").lower()
+
+
+for k in sorted(D):
+    d = D[k]
+    if not (side(k) and k in names and true(d.get("builder")) and num(d.get("speed")) and num(d.get("workertime")) >= 40) or re.search("lvl|assistdrone|com$|comcon|comnew|comt2|comoff|comecon|spy|mlv|corvac|decom", k) or not can_build(d, k): continue
+    if k not in made and not any(k in low(x.get("buildoptions")) for x in factories.values()): continue
+    if move(d) == "sea" and not low(d.get("buildoptions")): continue
+    if num(d["metalcost"]) > 1300 or any(sub(w, "customparams").get("carried_unit") for w in sub(d, "weapondefs").values()): continue
+    bodies.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), hp=round(num(d["health"])), sp=round(num(d["speed"]), 1), wt=round(num(d["workertime"])), mv=move(d), builds=[o for o in low(d.get("buildoptions")) if o in {b["id"] for b in builds}] if k in MAIN.values() else [], pic=str(d.get("buildpic") or k + ".dds")))
 pics = {p.name.lower(): p for p in (G / "unitpics").rglob("*") if p.is_file()}
-S, C = 128, 20; allp = rows + labs + extra; R = -(-len(allp) // C); sheet = Image.new("RGB", (C * S, R * S))
+S, C = 128, 20; allp = rows + labs + extra + builds + bodies; R = -(-len(allp) // C); sheet = Image.new("RGB", (C * S, R * S))
 for i, r in enumerate(allp):
     p = pics.get(Path(r.pop("pic").lower().replace("\\", "/")).name) or pics.get(r["id"] + ".dds")
     r["i"] = i
@@ -94,7 +156,7 @@ for i, r in enumerate(allp):
     else: print("no picture", r["id"])
 cons = {o: names[o] for l in labs for o in l["opts"] if o in D and true(D[o].get("builder")) and num(D[o].get("speed")) and o in names}
 (ROOT / "data").mkdir(exist_ok=True); sheet.save(ROOT / "data/units.webp", quality=80)
-(ROOT / "data/catalog.json").write_text(json.dumps(dict(cols=C, rows=R, units=rows, labs=labs, extra=extra, cons=cons), separators=(",", ":")), encoding="utf-8")
+(ROOT / "data/catalog.json").write_text(json.dumps(dict(cols=C, rows=R, units=rows, labs=labs, extra=extra, cons=cons, builds=builds, bodies=bodies), separators=(",", ":")), encoding="utf-8")
 from collections import Counter
 print(len(D), "units dumped;", len(rows), "bodies;", dict(Counter(r["mv"] for r in rows)), dict(Counter(r["w"] for r in rows)))
 print("skipped", skipped)

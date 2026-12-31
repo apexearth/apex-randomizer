@@ -117,6 +117,14 @@ function SL.tidy(d)
 	for _, w in pairs(d.weapondefs or {}) do for _, k in ipairs({ "energypershot", "metalpershot" }) do if w[k] then w[k] = near(n0(w[k])) end end for k, v in pairs(w.damage or {}) do if n0(v) > 0.01 then w.damage[k] = near(n0(v)) end end end
 end
 
+-- Off the water, nothing may count as a ship: the game refuses to build those on a map without water.
+function SL.dry(d, mv)
+	if mv == "sea" then return end
+	if mv == "hover" then d.maxwaterdepth = 0 end
+	local cp = d.customparams
+	if (cp.restrictions_inclusion or ""):find("_nosea_") then cp.restrictions_inclusion = nil end
+end
+
 local function build(u, t)
 	local b = u.body
 	local d, k = copy(get(b.id)), u.k / 100
@@ -173,9 +181,10 @@ local function build(u, t)
 	cp.armordef = u.mv == "air" and "vtol" or u.mv == "sea" and b.sub and "subs" or "standard"
 	cp.i18n_en_tooltip = (u.mv == "air" and "Flies" or u.mv == "hover" and "Hovers" or u.mv == "sea" and "Sails" or "Ground") .. ", " .. (u.gun.aa == 1 and "anti-air" or u.gun.w:lower()) .. (u.gun ~= b and " from " .. u.gun.n or "") .. (u.pow and ". Power: " .. SL.PTEXT[u.pow] or "")
 	d.name = u.name
+	SL.dry(d, u.mv)
 	SL.tidy(d)
 	return d
 end
 
 SL.PTEXT = { cloak = "cloaks", regen = "heals itself", blast = "huge death blast", jam = "jams radar", twin = "double shots", shove = "knocks things back", learn = "grows into a next-tier unit after destroying about twice its cost", shield = "carries a shield", cluster = "shells split", bounce = "shells bounce" }
-SL.k = { c, code, copy, n0, get, mul, build }
+SL.k = { c, code, copy, n0, get, mul, build, hurt, fly, hover, power }

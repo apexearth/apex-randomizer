@@ -74,3 +74,7 @@ summary { cursor: pointer; font-weight: 600; min-height: 32px }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
 footer { padding: 20px 28px; background: var(--deep); color: #b3bfb9; font-size: 14px }
 @media (max-width: 640px) { header, .words, aside, main, footer { padding-left: 16px; padding-right: 16px } .labs { margin-left: 0; padding-left: 12px } #play { padding: 18px 16px } h2 { font-size: 30px } .bar .txt { flex: 1 1 150px; width: auto } .units { grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)) } }
+.crew { margin-left: 35px; border-left: 3px solid var(--line); padding-left: 20px; display: flex; flex-direction: column; gap: 10px } h4 { margin: 0; font-size: 17px }
+.cons { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(380px, 100%), 1fr)); gap: 16px 28px } .con { display: flex; gap: 14px; align-items: flex-start } .con > .unit { width: 108px; flex: none } .con > div { flex: 1; min-width: 0 }
+.news { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 } .new { display: inline-flex; align-items: center; gap: 6px; padding-right: 8px; border-radius: 4px; background: var(--coal); font-size: 14px; font-weight: 600; line-height: 1.1 } .new .u { width: 34px; height: 34px }
+@media (max-width: 640px) { .crew { margin-left: 0; padding-left: 12px } }

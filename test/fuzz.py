@@ -1,9 +1,10 @@
-"""Runs the built mod outside the game on the dumped units, over many random setups. Usage: fuzz.py [N] [first setup code]"""
+"""Runs the built mod outside the game on the dumped units, over many random setups. Usage: fuzz.py [N] [first setup code, or -] [start at this number]"""
 import random, re, sys
 from pathlib import Path
 import lupa
 R = Path(__file__).resolve().parent.parent
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 200
+FROM = int(sys.argv[3]) if len(sys.argv) > 3 else 0
 rows = [m for m in (re.search(r"SLDUMP (\w+) (\{.*\})$", l) for l in (R / ".run/dump/infolog.txt").read_text(encoding="utf-8", errors="replace").splitlines()) if m]
 sys.path.insert(0, str(R / "tools"))
 from play import DATA
@@ -51,9 +52,39 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
       for wn, w in pairs(u.weapondefs) do local k = tostring(w.name) .. "|" .. tostring(w.weapontype); if most[k] and dear(w, 5) > most[k] * 1.45 + 0.02 then bad[#bad + 1] = n .. " " .. wn .. " pays " .. dear(w, 5) .. " energy a damage, normally " .. most[k] end end
       if (u.canfly and true or false) ~= (cp.armordef == "vtol") then bad[#bad + 1] = n .. " counts as " .. tostring(cp.armordef) .. " for anti-air guns" end
       if tostring(u.movementclass):find("HOVER") and (tonumber(u.maxwaterdepth) or 0) >= 1 then bad[#bad + 1] = n .. " hovers but counts as a ship" end
+      if not tostring(u.movementclass):find("BOAT") and tostring(cp.restrictions_inclusion):find("_nosea_") then bad[#bad + 1] = n .. " is off the water but tagged as a ship" end
       if not cp.i18n_en_tooltip then bad[#bad + 1] = n .. " no description" end
       if u.icontype ~= cp.sl_body then bad[#bad + 1] = n .. ' icon ' .. tostring(u.icontype) end
       if u.canfly and u.movementclass then bad[#bad + 1] = n .. " flies and drives" end
+    end
+  end
+  local BI, own = {}, {}
+  for _, b in ipairs((env.SL.builds())) do BI[b.id] = b end
+  for n, u in pairs(U) do
+    local cp = u.customparams or {}
+    if cp.sl_con then
+      local say = function(s) bad[#bad + 1] = "builder " .. n .. " " .. s end
+      for _, k in ipairs({ "metalcost", "health", "energycost", "buildtime" }) do local v = tonumber(u[k]); if not v or v ~= v or v <= 0 or v ~= env.SL.nice(v) then say(k .. " " .. tostring(u[k])) end end
+      if not (tonumber(u.workertime) >= 5 and tonumber(u.speed) > 5) then say("works " .. tostring(u.workertime) .. " speed " .. tostring(u.speed)) end
+      if cp.sl_body then
+        if (u.canfly and true or false) ~= (cp.armordef == "vtol") then say("counts as " .. tostring(cp.armordef)) end
+        if u.icontype ~= cp.sl_body or not cp.i18n_en_tooltip then say("icon or text") end
+        if (' JETS '):find(' ' .. n .. ' ', 1, true) and cp.sl_body ~= n then say("has the flames of another body") end
+      end
+      if u.canfly and u.movementclass or not u.canfly and not u.movementclass then say("moves by " .. tostring(u.movementclass)) end
+      if tostring(u.movementclass):find("HOVER") and (tonumber(u.maxwaterdepth) or 0) >= 1 then say("hovers but counts as a ship") end
+      for _, w in pairs(u.weapons or {}) do local ok; for wn in pairs(u.weapondefs or {}) do if wn:lower() == tostring(w.def):lower() then ok = true end end; if not ok then say("gun " .. tostring(w.def)) end end
+      -- The normal constructor in this place: all its essentials stay, and as many buildings.
+      local base = defs[n] and n or n:match("^sl...%d(.+)$")
+      local seen, has, was, count, before = {}, {}, {}, 0, 0
+      for _, o in pairs(u.buildoptions) do if seen[o] then say("builds " .. o .. " twice") end seen[o] = true; if BI[o] then has[BI[o].j .. tostring(BI[o].wet)] = true; count = count + 1 elseif not U[o] then say("builds nothing: " .. o) end
+        if BI[o] and not legion and o:sub(1, 3) == "leg" then say("builds a Legion part") end end
+      for _, o in pairs(fix(defs[base]()).buildoptions) do local b = BI[o]
+        if b then before = before + 1; was[b.j .. tostring(b.wet)] = true; if b.must and not seen[o] then say("lost " .. o) end
+        elseif U[o] and not U[o].buildoptions and not seen[o] then say("lost the unlisted " .. o) end end
+      for _, j in ipairs({ "gtrue", "gfalse", "atrue", "afalse", "mfalse" }) do if was[j] and not has[j] then say("has no " .. j) end end
+      if count ~= before then say("builds " .. count .. " things, was " .. before) end
+      own[cp.sl_con] = true
     end
   end
   local tiers = tonumber(setup:match("^SL1%.(%d+)"))
@@ -63,7 +94,7 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
     local seen, queue, top, units = { [com] = true }, { com }, 0, 0
     while #queue > 0 do local n = table.remove(queue); local u = U[n]
       if not u then bad[#bad + 1] = "missing " .. n else
-        local t = tonumber(tostring(u.customparams.i18n_en_humanname or ""):match("^Tier (%d+) .*[LS][ah]"))
+        local t = tonumber(tostring(u.customparams.i18n_en_humanname or ""):match("^Tier (%d+) Lab %u$") or tostring(u.customparams.i18n_en_humanname or ""):match("^Tier (%d+) Shipyard$"))
         if t and t > top then top = t end
         if u.customparams.sl_key then units = units + 1 end
         for _, o in pairs(u.buildoptions or {}) do if not seen[o] then seen[o] = true; queue[#queue + 1] = o end end end end
@@ -76,9 +107,10 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
 end""".replace("' JETS '", "' " + JETS + " '"))
 defs = lua.table_from({m[1]: lua.eval("function() return " + m[2] + " end") for m in rows})
 fails = 0
-for i in range(N):
+for i in range(FROM, FROM + N):
     q = random.Random(i); p = lambda a, b, s=1: q.randrange(a, b + 1, s)
-    code = sys.argv[2] if len(sys.argv) > 2 and i == 0 else f"SL1.{p(1,6)}.{p(15,80,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(10,40,5)}.{p(4,12)}.{p(1,3)}.{p(1,3)}.{p(0,31)}.fuzz-{i}"
+    more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}."
+    code = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' and i == FROM else f"SL1.{p(1,6)}.{p(15,80,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(10,40,5)}.{p(4,12)}.{p(1,3)}.{p(1,3)}.{p(0,31)}.{more}fuzz-{i}"
     e = run(defs, q.random() < 0.5 and code.split(".")[1] != "9", code, *slots)
     if e:
         fails += 1
