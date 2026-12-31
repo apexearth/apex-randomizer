@@ -56,6 +56,7 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
       if cp.sl_power == "shield" then
         local s, h = u.weapondefs.slshield.shield, cp.i18n_en_humanname .. " "
         local size = h:find("Aegis ") and 4 or h:find("Dome ") and 3 or h:find("Guardian ") and 2 or 1
+        if s.powerregen > (u.health * 0.5 + 105) / 25 then bad[#bad + 1] = n .. " bubble recharges " .. s.powerregen end
         if s.radius ~= cp.shield_radius or u.weapondefs.slshield.range ~= s.radius or size == 4 and s.radius < 400 or size == 3 and s.radius < 320 or size == 2 and s.radius < 170 or s.power ~= env.SL.nice(s.power) then bad[#bad + 1] = n .. " bubble " .. s.radius .. " for " .. h end
       end
       if not cp.i18n_en_tooltip then bad[#bad + 1] = n .. " no description" end
@@ -63,6 +64,7 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d)
       if u.canfly and u.movementclass then bad[#bad + 1] = n .. " flies and drives" end
     end
   end
+  for n, u in pairs(U) do for wn, w in pairs(u.weapondefs or {}) do local m = w.damage or {}; if (tonumber(m.vtol) or 0) > 2 * (tonumber(m.default) or 0) and tonumber(m.shields) ~= tonumber(m.vtol) then bad[#bad + 1] = n .. " " .. wn .. " cannot hurt a shielded plane" end end end
   local BI, own = {}, {}
   for _, b in ipairs((env.SL.builds())) do BI[b.id] = b end
   for n, u in pairs(U) do

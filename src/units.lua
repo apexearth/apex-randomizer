@@ -73,7 +73,7 @@ function power.shield(d, u)
 	r = u.bub == 4 and max(400, r + 150) or u.bub == 3 and max(320, r + 120) or u.bub == 2 and max(170, r + 60) or r
 	local hp = SL.nice((d.health * 0.5 + 100) * (u.bub == 4 and 3 or u.bub == 3 and 1.6 or u.bub == 2 and 1.25 or 1))
 	d.weapondefs.slshield = { name = "Bubble", weapontype = "Shield", range = r, damage = { default = 100 }, shield = {
-		alpha = 0.25, force = 2.5, intercepttype = 511, power = hp, powerregen = hp / 25, powerregenenergy = 0, energyupkeep = 0, radius = r, repulser = false, smart = true, startingpower = hp, visible = true, visiblerepulse = false, visiblehitframes = 70, badcolor = { 1, 0.2, 0.2, 0.2 }, goodcolor = { 0.2, 1, 0.2, 0.17 } } }
+		alpha = 0.25, force = 2.5, intercepttype = 511, power = hp, powerregen = (d.health * 0.5 + 100) / 25, powerregenenergy = 0, energyupkeep = 0, radius = r, repulser = false, smart = true, startingpower = hp, visible = true, visiblerepulse = false, visiblehitframes = 70, badcolor = { 1, 0.2, 0.2, 0.2 }, goodcolor = { 0.2, 1, 0.2, 0.17 } } }
 	local n = 0
 	for k in pairs(d.weapons) do n = max(n, k) end
 	d.weapons[n + 1] = { def = "slshield" }

@@ -4,9 +4,11 @@ local opt = Spring.GetModOptions()
 local sea = opt.sltest_sea == "1"
 local crew, at = {}, {}
 local function depth(x, z) return -Spring.GetGroundHeight(x, z) end
+-- A yard's constructor builds at sea whatever its body has become.
+local function wet(d) for _, o in pairs(d.buildOptions) do local x = UnitDefs[o]; if x.extractsMetal > 0 and x.minWaterDepth <= 0 then return false end end return true end
 function widget:Initialize()
 	for id, d in pairs(UnitDefs) do
-		if d.customParams.sl_con and d.customParams.sl_body and (sea == (d.minWaterDepth > 0 and not d.canFly)) then crew[#crew + 1] = { id = id, d = d, n = d.name, made = {} } end
+		if d.customParams.sl_con and d.customParams.sl_body and (sea == wet(d)) then crew[#crew + 1] = { id = id, d = d, n = d.name, made = {} } end
 	end
 	table.sort(crew, function(a, b) return a.n < b.n end)
 	Spring.Echo("SLCREW " .. #crew)
@@ -37,7 +39,7 @@ function widget:GameFrame(f)
 		for _, u in ipairs(crew) do
 			if u.unit then
 				local a = job(u.d, function(x) return x.metalCost > 20 and x.metalCost < 4500 and #x.weapons == 0 and x.energyMake + x.tidalGenerator > 0 end)
-				local b = job(u.d, function(x) return #x.weapons > 0 and x.metalCost > 40 end)
+				local b = job(u.d, function(x) return #x.weapons > 0 and x.metalCost > 40 and WeaponDefs[x.weapons[1].weaponDef].type ~= "TorpedoLauncher" end)
 				u.want = {}
 				for i, x in ipairs({ a or false, b or false }) do if x then
 					u.want[#u.want + 1] = x.id

@@ -131,4 +131,9 @@ for _, slot in pairs(rolled) do
 		end
 	end
 end
+-- Normally anti-air guns do nothing to a shield, because no aircraft has one. Here some do.
+for _, d in pairs(UnitDefs) do for _, w in pairs(d.weapondefs or {}) do
+	local m = w.damage
+	if m and n0(m.vtol) > 2 * n0(m.default) and n0(m.vtol) > n0(m.shields) then m.shields = m.vtol end
+end end
 Spring.Echo("[Apex Randomizer] ready, seed " .. c.seed)

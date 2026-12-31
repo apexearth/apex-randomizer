@@ -1,7 +1,7 @@
-import { LABS, makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=b4a1d22e';
+import { LABS, makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=488e2e75';
 const SITE = 'https://apexearth.github.io/apex-randomizer/#';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const [CAT, SLOTS] = await Promise.all(['catalog.json?v=b4a1d22e', 'slots.json?v=b4a1d22e'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
+const [CAT, SLOTS] = await Promise.all(['catalog.json?v=488e2e75', 'slots.json?v=488e2e75'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
   .catch(() => { $('title').textContent = 'The unit list did not load'; $('intro').textContent = 'Check your connection and reload the page.'; throw new Error('data'); });
 const core = makeCore(CAT), LAB = Object.fromEntries(CAT.labs.map(l => [l.id, l])), X = Object.fromEntries(CAT.extra.map(l => [l.id, l]));
 
