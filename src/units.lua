@@ -52,6 +52,7 @@ local function hover(d)
 	local s = f <= 2 and 2 or f <= 3 and 3 or 4
 	d.footprintx, d.footprintz = s, s
 	d.movementclass = s == 4 and "HHOVER4" or "HOVER" .. s
+	d.maxwaterdepth = 0   -- anything more makes the game call it a ship and refuse to build it on a dry map
 	d.maxslope, d.maxacc, d.maxdec = 16, max(0.05, min(0.1, n0(d.maxacc, 0.08))), 0.12
 	d.turninplace, d.turninplaceanglelimit, d.turninplacespeedlimit = true, 90, nil
 	d.turnrate = max(350, min(900, n0(d.turnrate, 500)))
