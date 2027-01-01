@@ -37,6 +37,13 @@ local function num(st) return st[1] * 2039 + st[2] end
 local function filter(t, f) local o = {} for i = 1, #t do if f(t[i]) then o[#o + 1] = t[i] end end return o end
 
 local core = {}
+local function has(c, x) if x.pk == 1 then return c.extra elseif x.pk == 2 then return c.scav end return true end
+SL.has = has
+-- The labs of every tier: 0 bots (or all land units), 1 vehicles and hovercraft, 2 aircraft, 3 ships.
+local function sort(u) return u.mv == "air" and 2 or u.mv == "sea" and 3 or u.mv == "bot" and 0 or 1 end
+function core.kinds(c) local o = { 0 } if c.labs > 1 then o[#o + 1] = 1 end if c.air then o[#o + 1] = 2 end if c.water then o[#o + 1] = 3 end return o end
+-- What a lab always has, by place in it; see core.js.
+local ROLE = { function(u) return u.aa == 1 end, function(u, l) return u.aa == 0 and (l == 2 and u.w == "Bomb" or l == 3 and u.w == "Torpedo" or l < 2 and u.r >= 600) end, function(u, l) return l == 2 and u.aa == 0 and u.w ~= "Bomb" end }
 function core.newSeed() return S1[math.random(1, 32)] .. "-" .. S2[math.random(1, 32)] .. "-" .. math.random(100, 999) end
 
 function core.decode(s)
@@ -44,8 +51,8 @@ function core.decode(s)
 	local seed = s:match("([a-z0-9%-]+)$")
 	for d in s:gsub("^SL1%.", ""):gmatch("(%d+)%.") do n[#n + 1] = tonumber(d) end
 	local b = n[11]
-	return { n = n, tiers = n[1], power = n[2], weapons = n[3], moves = n[4], powers = n[5], spread = n[6], size = n[7] * 10, per = n[8], labs = n[9], factions = n[10],
-		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, shields = n[14] or 0, houses = n[15] or 0, pace = n[16] or 100, seed = seed ~= "surprise" and seed or nil }
+	return { n = n, tiers = n[1], power = n[2], weapons = n[3], moves = n[4], powers = n[5], spread = n[6], size = n[7] * 10, per = n[8], labs = min(2, n[9]), factions = n[10],
+		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, air = b % 64 >= 32, extra = b % 128 >= 64, scav = b % 256 >= 128, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, shields = n[14] or 0, houses = n[15] or 0, pace = n[16] or 100, seed = seed ~= "surprise" and seed or nil }
 end
 
 function core.encode(c) return "SL1." .. table.concat(c.n, ".") .. "." .. c.seed end
@@ -78,17 +85,32 @@ local function stats(c, u, p0)
 	if u.bub == 4 then u.gunk, u.ownk = u.gunk / 4, u.ownk / 4 end
 end
 
-local function unit(c, base, key, p0, pool, boats, guns, wet, used)
+local function unit(c, base, key, p0, all, used)
 	local st = hash(base, key)
 	local function r(k) return num(hash(st, k)) end
-	local beached = false
-	if not wet and #boats > 0 and r("boat") % 1000 < c.moves * 3 then beached = true; pool = boats end
+	local l, slot = key:match("(%d+)%.(%d+)$")
+	l, slot = tonumber(l), tonumber(slot)
+	local land = l == 0 and c.labs < 2
+	local function mine(u) if land then return sort(u) < 2 end return sort(u) == l end
+	local pool, role, moved = filter(all, mine), false, false
+	if slot < 3 then
+		local x = filter(pool, function(u) return ROLE[slot + 1](u, l) end)
+		if #x > 0 then pool, role = x, true end
+	end
+	if not role and (l == 1 or l == 2 or land) and r("move") % 100 < c.moves then
+		local x = filter(all, function(u) return not mine(u) and sort(u) ~= 2 and not u.sub and u.w ~= "Torpedo" end)
+		if #x > 0 then pool, moved = x, true end
+	end
+	local here = key:match("^(.*)%.%d+$") .. ":"
+	local function fresh(list) local x = filter(list, function(u) return not used[here .. u.id] end) return #x > 0 and x or list end
 	local want = div(p0 * WANT[r("want") % 16 + 1], 20)
 	local top = c.size
 	local lo = max(50, div(10000, top))
-	local fit, near, best = {}, {}, 0
-	for i = 1, #pool do
-		local b = pool[i]
+	local fit, near, best, lend
+	local function measure(list)
+	fit, near, best = {}, {}, 0
+	for i = 1, #list do
+		local b = list[i]
 		local need = min(100000, max(5, div(want * 20, b.m) * 5))
 		local s
 		for j = 1, 15 do if SIZES[j] >= lo and SIZES[j] <= top then s = j; if CUBE[j] * 6 >= need * 5 then break end end end
@@ -96,9 +118,16 @@ local function unit(c, base, key, p0, pool, boats, guns, wet, used)
 		if k * 3 >= need * 2 and k * 2 <= need * 3 then fit[#fit + 1] = { b = b, s = s, k = k }
 		else
 			local d = need > k and div(need * 10, k) or div(k * 10, need)
-			near[#near + 1] = { b = b, s = s, k = need, d = d }
+			near[#near + 1] = { b = b, s = s, k = k, d = d }
 			if best == 0 or d < best then best = d end
 		end
+	end
+	end
+	measure(fresh(pool))
+	if role and slot == 0 and #fit == 0 then
+		local a, b, d = fit, near, best
+		measure(fresh(filter(all, function(u) return mine(u) and not u.na and not u.sub end)))
+		if #fit > 0 then lend = true else fit, near, best = a, b, d end
 	end
 	if #fit == 0 then fit = filter(near, function(x) return x.d * 2 <= best * 3 end) end
 	local plain = filter(fit, function(x) return x.k == 100 end)
@@ -111,20 +140,23 @@ local function unit(c, base, key, p0, pool, boats, guns, wet, used)
 	end
 	local body = pick.b
 	used[body.id] = (used[body.id] or 0) + 1
+	used[here .. body.id] = 1
 	local gun = body
-	if not body.na and r("gun") % 100 < c.weapons then
-		local wild = r("wild") % 100 < c.weapons
-		local cand = filter(guns, function(g) return g.w ~= body.w and (wild or (g.aa == body.aa and abs(g.r - body.r) < 160)) end)
+	local mv = moved and (l == 2 and "air" or "hover") or body.mv
+	local chance = used[body.id] > 1 and max(c.weapons, 60) or c.weapons
+	if lend and body.aa == 0 then
+		local cand = filter(all, function(g) return g.g and g.aa == 1 and (l ~= 3 or g.mv == "sea") end)
+		local big = filter(cand, function(g) return g.m * 8 >= body.m end)
+		if #big > 0 then cand = big end
+		if #cand > 0 then gun = cand[r("which") % #cand + 1] end
+	elseif not body.na and not (body.sub and mv == "sea") and not (role and slot == 1) and r("gun") % 100 < chance then
+		local wild, odd = not role and r("wild") % 100 < c.weapons, c.weapons > 50
+		local cand = filter(all, function(g)
+			return g.g and g.w ~= body.w and g.w ~= "Torpedo" and (g.w ~= "Bomb" or l == 2 and not role) and (l ~= 3 or g.mv == "sea")
+				and (wild or g.aa == body.aa and abs(g.r - body.r) < 160) and (odd or g.m <= body.m * 4 and g.m * 6 >= body.m)
+		end)
 		if #cand > 0 then gun = cand[r("which") % #cand + 1] end
 	end
-	local mv = body.mv
-	if beached or r("move") % 100 < c.moves then
-		local x = r("how") % 3
-		mv = body.mv == "air" and "hover" or (body.mv == "hover" or x < 2) and "air" or "hover"
-	end
-	if gun.w == "Bomb" then mv = "air" end
-	if gun.w == "Torpedo" and mv ~= "sea" then gun = body; if gun.w == "Torpedo" then mv = body.mv end end
-	if body.sub and mv == "sea" then gun = body end
 	local pow
 	if r("pow") % 100 < c.powers then
 		local w = gun.w
@@ -155,18 +187,11 @@ function core.roll(c, U, each)
 	for f = 0, c.factions - 1 do
 		local side = not c.mix and SIDES[f + 1]
 		local function of(test) return filter(U, function(u) return test(u) and (side and u.id:sub(1, 3) == side or not side and (c.legion or u.id:sub(1, 3) ~= "leg")) end) end
-		local land = of(function(u) return u.mv ~= "sea" and u.w ~= "Torpedo" end)
-		local sea = of(function(u) return u.mv == "sea" end)
-		local boats = of(function(u) return u.mv == "sea" and u.w ~= "Torpedo" end)
-		local guns = of(function(u) return u.g and u.w ~= "Torpedo" end)
-		local wetguns = of(function(u) return u.g and u.mv == "sea" end)
+		local all = of(function(u) return has(c, u) and (u.mv == "sea" or u.w ~= "Torpedo") end)
 		local used, p, step = {}, 130, c.power
 		for t = 0, c.tiers - 1 do
-			for l = 0, c.labs - 1 + (c.water and 1 or 0) do
-				local wet = l == c.labs
-				for i = 0, c.per - 1 do
-					each(f, t, l, i, unit(c, base, f .. "." .. t .. "." .. l .. "." .. i, p, wet and sea or land, boats, wet and wetguns or guns, wet, used), p)
-				end
+			for _, l in ipairs(core.kinds(c)) do
+				for i = 0, c.per - 1 do each(f, t, l, i, unit(c, base, f .. "." .. t .. "." .. l .. "." .. i, p, all, used), p) end
 			end
 			p = min(100000, div(p * step, 10))
 		end
@@ -178,19 +203,19 @@ local QUICK, CONPOW = { 60, 75, 90, 100, 115, 130, 160, 200 }, { "cloak", "regen
 function core.builder(c, f, t, l, own, list)
 	local st = hash(hash({ 1, 2, 3, 4 }, c.seed), "con" .. f .. "." .. t .. "." .. l)
 	local function r(k) return num(hash(st, k)) end
-	local wet, B, W = l == c.labs, SL.builds()
+	local B, W = SL.builds()
 	local function from(id) local s = id:sub(1, 3) if c.mix then return c.legion or s ~= "leg" end return s == SIDES[f + 1] end
 	local u = { body = own, q = 100 }
 	for i = 1, #W do if W[i].id == own then u.mv, u.was = W[i].mv, W[i].mv end end
 	if r("odd") % 100 < c.builders then
 		if u.mv ~= "air" then
-			local pool = filter(W, function(b) return from(b.id) and (b.mv == "sea") == wet end)
+			local pool = filter(W, function(b) return from(b.id) and (sort(b) == l or l == 0 and c.labs < 2 and sort(b) < 2) end)
 			local b = pool[r("body") % #pool + 1]
 			u.body, u.mv = b.id, b.mv
 		end
 		local mv = u.mv
 		u.q = QUICK[r("quick") % 8 + 1]
-		if mv ~= "air" and r("move") % 100 < 35 then u.mv = (mv == "hover" or r("how") % 3 < 2) and "air" or "hover"; u.moved = true end
+		if mv == "tank" and r("move") % 100 < 35 then u.mv, u.moved = "hover", true end
 		if r("pow") % 100 < 35 then u.pow = CONPOW[r("kind") % 4 + 1]; u.bub = u.pow == "shield" and bubble(r("bub")) or nil end
 	end
 	u.odd = u.body ~= own or u.q ~= 100 or u.pow or u.mv ~= u.was
@@ -203,7 +228,7 @@ function core.builder(c, f, t, l, own, list)
 		menu[j] = b
 		if not b.must and r(k .. "x") % 100 < c.menus then
 			local tier = r(k .. "t") % 10 < 7 and T or 3 - T
-			local cand = filter(B, function(x) return from(x.id) and not x.must and x.wet == b.wet and x.t == tier and (T > 1 or not x.big) and not have[x.id] end)
+			local cand = filter(B, function(x) return from(x.id) and has(c, x) and not x.must and x.wet == b.wet and x.t == tier and (T > 1 or not x.big) and not have[x.id] end)
 			if r(k .. "j") % 10 < 5 then
 				local like = filter(cand, function(x) return x.j == b.j end)
 				if #like > 0 then cand = like end
@@ -211,7 +236,7 @@ function core.builder(c, f, t, l, own, list)
 			if #cand > 0 then menu[j] = cand[r(k .. "p") % #cand + 1]; have[menu[j].id] = true end
 		end
 	end
-	for _, j in ipairs({ "g", "a" }) do for w = 0, 1 do
+	for _, j in ipairs({ "g", "a", "g", "a" }) do for w = 0, 1 do
 		local function is(x) return x.j == j and x.wet == (w == 1) end
 		if #filter(menu, is) == 0 then for i = 1, #mine do if is(mine[i]) then menu[i] = mine[i]; break end end end
 	end end

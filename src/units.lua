@@ -7,8 +7,11 @@ c.seed = c.seed or core.newSeed()
 if c.legion and not UnitDefs.legcom then
 	-- The lobby has Legion off: do without its parts, and say so in the code that is announced.
 	if c.n[10] > 2 then c.n[10], c.factions = 2, 2 end
-	c.n[11], c.legion = c.n[11] % 16, false
+	c.n[11], c.legion = c.n[11] - c.n[11] % 32 + c.n[11] % 16, false
 end
+-- The same for the unit packs, whose units exist only when the lobby loads them.
+if c.extra and not UnitDefs.armmeatball then c.n[11], c.extra = c.n[11] - 64, false end
+if c.scav and not UnitDefs.armrattet4 then c.n[11], c.scav = c.n[11] - 128, false end
 code = core.encode(c)
 Spring.Echo("[Apex Randomizer] " .. code)
 

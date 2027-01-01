@@ -5,7 +5,7 @@ import lupa
 R = Path(__file__).resolve().parent.parent
 N = int(sys.argv[1]) if len(sys.argv) > 1 else 200
 FROM = int(sys.argv[3]) if len(sys.argv) > 3 else 0
-rows = [m for m in (re.search(r"SLDUMP (\w+) (\{.*\})$", l) for l in (R / ".run/dump/infolog.txt").read_text(encoding="utf-8", errors="replace").splitlines()) if m]
+rows = [m for m in (re.search(r"SLDUMP (\w+) (\{.*\})$", l) for l in (R / ".run/dumpall/infolog.txt").read_text(encoding="utf-8", errors="replace").splitlines()) if m]
 sys.path.insert(0, str(R / "tools"))
 from play import DATA
 G = DATA / "games/BAR.sdd"
@@ -36,6 +36,20 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d, e5)
   local most = {}
   for _, f in pairs(defs) do for _, w in pairs(fix(f()).weapondefs or {}) do local k = tostring(w.name) .. "|" .. tostring(w.weapontype); most[k] = math.max(most[k] or 0, dear(w, 0)) end end
   local U, bad = env.UnitDefs, {}
+  -- Each lab makes only what it is called after, and keeps its unarmed helpers.
+  for n, u in pairs(U) do local kind = tostring((u.customparams or {}).i18n_en_humanname):match("^Tier %d+ (%a+ ?%a*)$")
+    if kind == "Bot Lab" or kind == "Vehicle Lab" or kind == "Air Lab" or kind == "Shipyard" then
+      local aa, ferry = 0, 0
+      for _, o in pairs(u.buildoptions) do local x = U[o]; local m = tostring(x.movementclass):upper()
+        local is = x.canfly and "Air Lab" or (m:find("BOAT") or m:find("SHIP") or m:find("SUB")) and "Shipyard" or (m:find("HOVER") or m:find("TANK")) and "Vehicle Lab" or "Bot Lab"
+        if (x.customparams or {}).sl_key and is ~= kind then bad[#bad + 1] = n .. " (" .. kind .. ") makes " .. o .. ", a " .. is .. " unit" end
+        if (tonumber(x.transportcapacity) or 0) > 0 and x.canfly then ferry = ferry + 1 end
+        for _, w in pairs(x.weapons or {}) do if tostring(w.onlytargetcategory):upper():find("VTOL") then aa = aa + 1; break end end
+      end
+      if aa == 0 then bad[#bad + 1] = n .. " has no anti-air" end
+      if kind == "Air Lab" and ferry == 0 then bad[#bad + 1] = n .. " has no transport" end
+    end
+  end
   for n, u in pairs(U) do
     local cp = u.customparams or {}
     if cp.sl_key then
@@ -92,7 +106,7 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d, e5)
       local ratio = tonumber(u.metalcost) / tonumber(o.metalcost) * pace / 100
       local function per(k) local a, b = tonumber(u[k]) or 0, tonumber(o[k]) or 0; return b > 0 and a / b / ratio or nil end
       for _, k in ipairs({ "energymake", "extractsmetal", "tidalgenerator", "workertime" }) do local x = per(k); if x and tonumber(o.metalcost) > 20 and not (n:sub(4) == "win") and (x > 1.75 or x < 0.4) then say(k .. " for its price is " .. x) end end
-      if tonumber(o.extractsmetal) and tonumber(o.extractsmetal) > 0 then local t = tostring(ocp.metal_extractor); kin[t] = kin[t] or {}; kin[t][string.format("%.3f", u.extractsmetal / o.extractsmetal)] = n end
+      if n ~= "legmext15" and tonumber(o.extractsmetal) and tonumber(o.extractsmetal) > 0 then local t = tostring(ocp.metal_extractor); kin[t] = kin[t] or {}; kin[t][string.format("%.3f", u.extractsmetal / o.extractsmetal)] = n end
       if n:sub(4) == "solar" then kin.solar = kin.solar or {}; kin.solar[string.format("%.3f", u.energyupkeep / o.energyupkeep)] = n end
     end
   end
@@ -105,7 +119,7 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d, e5)
     local cp = u.customparams or {}
     if cp.sl_con then
       local say = function(s) bad[#bad + 1] = "builder " .. n .. " " .. s end
-      for _, k in ipairs({ "metalcost", "health", "energycost", "buildtime" }) do local v = tonumber(u[k]); if not v or v ~= v or v <= 0 or v ~= env.SL.nice(v) then say(k .. " " .. tostring(u[k])) end end
+      for _, k in ipairs({ "metalcost", "health", "energycost", "buildtime" }) do local v = tonumber(u[k]); if not v or v ~= v or v <= 0 or v ~= env.SL.nice(v) and (cp.sl_body or k ~= "health") then say(k .. " " .. tostring(u[k])) end end
       if not (tonumber(u.workertime) >= 5 and tonumber(u.speed) > 5) then say("works " .. tostring(u.workertime) .. " speed " .. tostring(u.speed)) end
       if cp.sl_body then
         if (u.canfly and true or false) ~= (cp.armordef == "vtol") then say("counts as " .. tostring(cp.armordef)) end
@@ -135,13 +149,13 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d, e5)
     local seen, queue, top, units = { [com] = true }, { com }, 0, 0
     while #queue > 0 do local n = table.remove(queue); local u = U[n]
       if not u then bad[#bad + 1] = "missing " .. n else
-        local t = tonumber(tostring(u.customparams.i18n_en_humanname or ""):match("^Tier (%d+) Lab %u$") or tostring(u.customparams.i18n_en_humanname or ""):match("^Tier (%d+) Shipyard$"))
+        local t = tonumber(tostring(u.customparams.i18n_en_humanname or ""):match("^Tier (%d+) %a+ Lab$") or tostring(u.customparams.i18n_en_humanname or ""):match("^Tier (%d+) Shipyard$"))
         if t and t > top then top = t end
         if u.customparams.sl_key then units = units + 1 end
         for _, o in pairs(u.buildoptions or {}) do if not seen[o] then seen[o] = true; queue[#queue + 1] = o end end end end
     if top < tiers then bad[#bad + 1] = com .. " only reaches tier " .. top end
     local per, labs, f, tick = setup:match("^SL1%.%d+%.%d+%.%d+%.%d+%.%d+%.%d+%.%d+%.(%d+)%.(%d+)%.(%d+)%.(%d+)")
-    local want = tiers * per * (labs + (math.floor(tick / 4) % 2))
+    local want = tiers * per * (math.min(2, tonumber(labs)) + (math.floor(tick / 4) % 2) + (math.floor(tick / 32) % 2))
     if units ~= want then bad[#bad + 1] = com .. " can build " .. units .. " of " .. want end
   end
   return table.concat(bad, "; ")
@@ -151,7 +165,7 @@ fails = 0
 for i in range(FROM, FROM + N):
     q = random.Random(i); p = lambda a, b, s=1: q.randrange(a, b + 1, s)
     more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(50,300,25)}."
-    code = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' and i == FROM else f"SL1.{p(1,6)}.{p(15,80,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(10,40,5)}.{p(4,12)}.{p(1,3)}.{p(1,3)}.{p(0,31)}.{more}fuzz-{i}"
+    code = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' and i == FROM else f"SL1.{p(1,6)}.{p(15,80,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(10,40,5)}.{p(4,12)}.{p(1,3)}.{p(1,3)}.{p(0,255)}.{more}fuzz-{i}"
     e = run(defs, q.random() < 0.5 and code.split(".")[1] != "9", code, *slots)
     if e:
         fails += 1

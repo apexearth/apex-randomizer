@@ -32,6 +32,12 @@ set by code on each player's computer. Everything has to look right with nothing
     node test/same.mjs .run/NAME/infolog.txt             # page and game agree (run with test/probe.lua)
 
 A setup code is `SL1.tiers.power×10.weapons.moves.powers.spread.size×10.perlab.labs.factions.ticks.seed`.
+Ticks: 1 mix parts, 2 fair prices, 4 shipyards, 8 colours, 16 Legion, 32 air labs, 64 Extra Units pack, 128 Scavengers pack.
+
+Every lab makes only its own type of unit, has an anti-air unit, and keeps its normal unarmed helpers (transports, radar,
+spies). The two packs need the lobby line `!bset experimentalextraunits 1`, which
+loads the units of both; the mod stops it from adding their plain versions to labs. (`forceallunits` would also load a
+Scavenger copy of every unit in the game.)
 Old codes must keep giving the same units: a change to the roll or the catalog needs a new prefix (`SL2`).
 
 Legion parts need the lobby's Legion option (`experimentallegionfaction 1`; the page adds the line). If it is off, the

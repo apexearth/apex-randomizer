@@ -4,7 +4,7 @@
 cd "$(dirname "$0")/.."; J=${1:-3}; mkdir -p .run/duels; rm -f .run/duels/*.txt
 one() { # name setup metal
   echo "SL_SETUP = \"$2\"" > dist/$1.lua
-  python tools/play.py $1 --lua dist/$1.lua dist/slot1.lua dist/slot2.lua dist/slot3.lua dist/slot4.lua dist/slot5.lua test/refs.lua --widget test/duel.lua --opt experimentallegionfaction=1 deathmode=neverend sltest_mass=$3 --timeout 400 --speed 120
+  python tools/play.py $1 --lua dist/$1.lua dist/slot1.lua dist/slot2.lua dist/slot3.lua dist/slot4.lua dist/slot5.lua test/refs.lua --widget test/duel.lua --opt experimentallegionfaction=1 experimentalextraunits=1 deathmode=neverend sltest_mass=$3 --timeout 400 --speed 120
   grep -hoE "SLDUEL [0-9]+\.[0-9].*" .run/$1/infolog.txt | sed "s/^SLDUEL/$2 $3/" > .run/duels/$1.txt
 }
 N=SL1.3.40.0.0.0.0.10.12.3.2.31; W=SL1.3.40.100.60.60.80.40.10.3.2.31; M=SL1.3.40.40.40.40.40.25.10.3.2.31

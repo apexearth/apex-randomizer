@@ -7,7 +7,7 @@ const tight = l => l.replace(/\s+--[^"\]]*$/, '').split(/("(?:[^"\\]|\\.)*")/).m
 const squeeze = s => s.split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith('--')).map(tight).join('\n') + '\n';
 const M = { air: 'a', hover: 'h', sea: 's', bot: 'b', tank: 't' };
 const kinds = [...new Set(CAT.units.map(u => u.w))];
-const rows = CAT.units.map(u => [u.id, u.n, u.m, u.sub ? 'u' : M[u.mv], kinds.indexOf(u.w) + 1, u.r, u.aa, (u.gun ? 1 : 0) + (u.na ? 2 : 0), Math.round(u.dps), u.slots.join('+')].join(',')).join(';');
+const rows = CAT.units.map(u => [u.id, u.n, u.m, u.sub ? 'u' : M[u.mv], kinds.indexOf(u.w) + 1, u.r, u.aa + 2 * u.pk, (u.gun ? 1 : 0) + (u.na ? 2 : 0), Math.round(u.dps), u.slots.join('+')].join(',')).join(';');
 const data = `SL = {}
 SL.K = { ${kinds.map(k => `"${k}"`).join(', ')} }
 SL.M = { a = "air", h = "hover", s = "sea", u = "sea", b = "bot", t = "tank" }
@@ -17,7 +17,7 @@ for id, n, m, mv, w, r, aa, g, dps, s in (SL.raw .. ";"):gmatch("([^,;]+),([^,;]
 local slots = {}
 for x in s:gmatch("%d+") do slots[#slots + 1] = tonumber(x) end
 local d = UnitDefs[id] or {}
-o[#o + 1] = { id = id, n = n, m = tonumber(m), hp = tonumber(d.health) or 0, sp = tonumber(d.speed) or 0, mv = SL.M[mv], sub = mv == "u", w = SL.K[tonumber(w)], r = tonumber(r), aa = tonumber(aa), dps = tonumber(dps), g = g % 2 == 1, na = tonumber(g) > 1, slots = slots }
+o[#o + 1] = { id = id, n = n, m = tonumber(m), hp = tonumber(d.health) or 0, sp = tonumber(d.speed) or 0, mv = SL.M[mv], sub = mv == "u", w = SL.K[tonumber(w)], r = tonumber(r), aa = aa % 2, pk = math.floor(aa / 2), dps = tonumber(dps), g = g % 2 == 1, na = tonumber(g) > 1, slots = slots }
 end
 return o
 end
@@ -30,7 +30,7 @@ const extra = `function SL.builds()
 local B, W = {}, {}
 for id, j, x in ("${CAT.builds.map(b => b.id + b.j.toUpperCase() + D36(b)).join('')}"):gmatch("(%l[%l%d]-)(%u)(%x)") do
 x = tonumber(x, 16)
-B[#B + 1] = { id = id, j = j:lower(), t = x % 2 + 1, wet = x % 4 >= 2, must = x % 8 >= 4, big = x >= 8 }
+B[#B + 1] = { id = id, pk = #B >= ${CAT.builds.filter(b => b.pk < 2).length} and 2 or #B >= ${CAT.builds.filter(b => !b.pk).length} and 1 or 0, j = j:lower(), t = x % 2 + 1, wet = x % 4 >= 2, must = x % 8 >= 4, big = x >= 8 }
 end
 for id, m in ("${CAT.bodies.map(b => b.id + M[b.mv].toUpperCase()).join('')}"):gmatch("(%l+)(%u)") do W[#W + 1] = { id = id, mv = SL.M[m:lower()] } end
 return B, W
@@ -54,7 +54,7 @@ return B
 end
 `;
 if (/["\\\n]/.test(rows)) throw new Error('unsafe name in catalog');
-const slots = [data, squeeze(rd('src/core.lua')) + `SL.called = "${called.slice(0, called.length >> 1)}"\n`, squeeze(rd('src/units.lua')), squeeze(extra) + squeeze(rd('src/builders.lua') + rd('src/labs.lua')), `SL.called = SL.called .. "${called.slice(called.length >> 1)}"\n` + squeeze(towers) + squeeze(rd('src/houses.lua'))];
+const slots = [data, squeeze(rd('src/core.lua')), `SL.called = "${called.slice(0, called.length >> 1)}"\n` + squeeze(rd('src/units.lua')), squeeze(extra) + squeeze(rd('src/builders.lua') + rd('src/labs.lua')), `SL.called = SL.called .. "${called.slice(called.length >> 1)}"\n` + squeeze(towers) + squeeze(rd('src/houses.lua'))];
 // The lobby host accepts only A-Z a-z 0-9 - _ here, so no padding.
 const b64 = s => Buffer.from(s, 'utf8').toString('base64url');
 fs.mkdirSync(path.join(R, 'dist'), { recursive: true });

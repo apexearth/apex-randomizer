@@ -1,12 +1,12 @@
 -- Which lab holds which slot: the game's own labs first, copies of its biggest ones after that.
-local LAB = { arm = { { "armlab", "armvp", "armhp", "armsy" }, { "armalab", "armavp", "armaap", "armasy" }, { "armshltx" } },
-	cor = { { "corlab", "corvp", "corhp", "corsy" }, { "coralab", "coravp", "coraap", "corasy" }, { "corgant" } },
-	leg = { { "leglab", "legvp", "leghp", "legsy" }, { "legalab", "legavp", "legaap", "legadvshipyard" }, { "leggant" } } }
+local LAB = { arm = { { "armlab", "armvp", "armap", "armsy" }, { "armalab", "armavp", "armaap", "armasy" }, { "armshltx" } },
+	cor = { { "corlab", "corvp", "corap", "corsy" }, { "coralab", "coravp", "coraap", "corasy" }, { "corgant" } },
+	leg = { { "leglab", "legvp", "legap", "legsy" }, { "legalab", "legavp", "legaap", "legadvshipyard" }, { "leggant" } } }
 local factory = {}
 for name, d in pairs(UnitDefs) do if d.buildoptions and next(d.buildoptions) and not d.speed and (name:find("^arm") or name:find("^cor") or name:find("^leg")) then factory[name] = true end end
 
 -- The game draws jet flames by unit name, and stops drawing any at all if another body sits under one of these.
-local JETS = "armpnix armlance armhawk armawac armdfly armblade armstil armliche corape corhurc cortitan corvamp corawac corseah corcrwh legstronghold legmineb legatorpbomber legafigdef legwhisper legfort legphoenix legvenator leganavyheavysub leganavybattlesub legehovertank"
+local JETS = "armpnix armlance armhawk armawac armdfly armblade armstil armliche corape corhurc cortitan corvamp corawac corseah corcrwh legstronghold legmineb legatorpbomber legafigdef legwhisper legfort legphoenix legvenator leganavyheavysub leganavybattlesub legehovertank armaca armatlas armca armcsa armfig armhvytrans armkam armpeep armsb armseap armsfig armthund coraca corbw corca corcsa corcut corfink corhunt corhvytrans corsb corseap corsfig corshad corvalk corveng legaca legatrans legca legcib legfig legkam leglts legmos legspbomber legspcarrier legspcon legspfighter legspradarsonarplane legspsurfacegunship legsptorpgunship"
 local jet = {}
 for n in JETS:gmatch("%S+") do jet[n] = true end
 
@@ -15,27 +15,30 @@ core.roll(c, SL.units(), function(f, t, l, i, u, p) rolled[f .. "." .. t .. "." 
 
 -- Bodies are copied before any constructor changes, and each builder's new menu waits here until the labs are named.
 local menus = {}
+local known = {}
+for _, u in ipairs(SL.units()) do known[u.id] = true end
 if c.menus + c.builders > 0 then local _, W = SL.builds() for i = 1, #W do get(W[i].id) end end
 local MAIN = { ck = 1, cv = 1, ca = 1, ch = 1, cs = 1, csa = 1, navyconship = 1, spcon = 1, ack = 1, acv = 1, aca = 1, acsub = 1, anavyconsub = 1 }
 
-local yards = c.labs + (c.water and 1 or 0)
+local KIND = { [0] = c.labs > 1 and "Bot Lab" or "Land Lab", "Vehicle Lab", "Air Lab", "Shipyard" }
 for si, side in ipairs({ "arm", "cor", "leg" }) do
 	if UnitDefs[side .. "com"] and UnitDefs[side .. "lab"] then
 		local f = (si - 1) % c.factions
 		local labname, cons = {}, {}
 		for t = 0, c.tiers - 1 do
 			labname[t], cons[t] = {}, {}
-			for l = 0, yards - 1 do
-				local wet = l == c.labs
-				local own = (LAB[side][t + 1] or {})[wet and 4 or l + 1]
-				local from = own or (wet and LAB[side][2][4]) or LAB[side][3][1]
+			for _, l in ipairs(core.kinds(c)) do
+				local own = (LAB[side][t + 1] or {})[l + 1]
+				local from = own or l > 1 and LAB[side][2][l + 1] or LAB[side][3][1]
 				local name = own or ("sl" .. side .. t .. l)
 				local d = copy(get(from))
-				local builders, names = {}, {}
-				local src = own and t < 2 and own or LAB[side][2][wet and 4 or l + 1]
+				local builders, names, help = {}, {}, {}
+				local src = own and t < 2 and own or LAB[side][2][l + 1]
 				for _, o in ipairs(get(src).buildoptions) do
 					local x = get(o)
-					if x and x.builder and x.workertime then builders[#builders + 1] = o elseif own and x then names[#names + 1] = o end
+					if x and x.builder and x.workertime then builders[#builders + 1] = o
+					-- Transports, radar, spies and scouts stay as they are, where people look for them.
+					elseif x and not known[o] then help[#help + 1] = o elseif own and x then names[#names + 1] = o end
 				end
 				if own and t >= 2 then names = {}; for _, o in ipairs(get(own).buildoptions) do names[#names + 1] = o end end
 				local opts = {}
@@ -85,6 +88,12 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 					rolled[side .. un] = x
 					opts[#opts + 1] = un
 				end
+				if l == 2 and t > 0 then   -- the plain transports too, so every air lab has one
+					local had = {}
+					for _, o in ipairs(help) do had[o] = true end
+					for _, o in ipairs(get(LAB[side][1][3]).buildoptions) do local x = get(o); if x and n0(x.transportcapacity) > 0 and not had[o] then help[#help + 1] = o end end
+				end
+				for _, o in ipairs(help) do opts[#opts + 1] = o end
 				d.buildoptions = opts
 				local base = n0(get(from).metalcost)
 				local cost = t == 0 and base or min(60000, floor(price * 5))
@@ -92,7 +101,7 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 				if t > 0 then d.workertime = max(n0(get(from).workertime), floor(150 * (c.power / 10) ^ (0.65 * t))) end
 				local cp = d.customparams
 				cp.techlevel = min(3, t + 1)
-				cp.i18n_en_humanname = "Tier " .. (t + 1) .. (wet and " Shipyard" or " Lab " .. ("ABC"):sub(l + 1, l + 1))
+				cp.i18n_en_humanname = "Tier " .. (t + 1) .. " " .. KIND[l]
 				cp.i18n_en_tooltip = "Apex Randomizer, seed " .. c.seed
 				labname[t][#labname[t] + 1] = name
 				UnitDefs[name] = d
@@ -113,7 +122,7 @@ for si, side in ipairs({ "arm", "cor", "leg" }) do
 	end
 end
 -- Towers borrow guns later (houses.lua), from the original units.
-if c.houses > 0 then for _, u in ipairs(SL.units()) do get(u.id) end end
+if c.houses > 0 then for _, u in ipairs(SL.units()) do if UnitDefs[u.id] then get(u.id) end end end
 -- Put the units in last, so nothing above copies a changed one.
 for _, slot in pairs(rolled) do
 	if slot.names then

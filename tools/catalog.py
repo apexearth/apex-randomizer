@@ -1,4 +1,5 @@
-"""Turn the unit dump into data/catalog.json and the picture sheet. Usage: catalog.py [.run/dump/infolog.txt]"""
+"""Turn the unit dump into data/catalog.json and the picture sheet. Usage: catalog.py [.run/dumpall/infolog.txt]
+The log: play.py dumpall --lua tools/dump.lua --widget test/quit.lua --opt experimentallegionfaction=1 forceallunits=1"""
 import json, os, re, sys
 from pathlib import Path
 import lupa
@@ -6,7 +7,7 @@ from PIL import Image
 
 ROOT = Path(__file__).resolve().parent.parent
 G = Path(os.environ.get("BAR_ROOT", Path.home() / "AppData/Local/Programs/Beyond-All-Reason")) / "data/games/BAR.sdd"
-log = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".run/dump/infolog.txt"
+log = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / ".run/dumpall/infolog.txt"
 lua = lupa.LuaRuntime(unpack_returned_tuples=True)
 
 
@@ -52,6 +53,9 @@ def weapons(d):
 scripts = {p.relative_to(G / "scripts").as_posix().lower(): p for p in (G / "scripts").rglob("*") if p.suffix.lower() in (".cob", ".lua")}
 
 
+# Seen in the game to stay silent with a borrowed gun (tools/combat.sh).
+OWN_GUN = {"corakt4", "armpshipt3"}
+
 def cannot_aim(d, k, slots):
     """The engine lets a gun fire only when the body's script answers its aiming call. Bombers have none: bombs don't ask."""
     if any(w.get("weapontype") == "AircraftBomb" for w in sub(d, "weapondefs").values()): return True
@@ -65,22 +69,28 @@ def cannot_aim(d, k, slots):
 
 def move(d):
     c = str(d.get("movementclass", "")).upper()
-    return "air" if true(d.get("canfly")) else "hover" if "HOVER" in c else "sea" if re.search("BOAT|SHIP|UW", c) else "bot" if re.search("BOT|SPIDER|COMMANDER|EPIC|RAPTOR", c) and "TANK" not in c else "tank" if "TANK" in c else c.lower()
+    return "air" if true(d.get("canfly")) else "hover" if "HOVER" in c else "sea" if re.search("BOAT|SHIP|UW|SUB", c) else "bot" if re.search("BOT|SPIDER|COMMANDER|EPIC|RAPTOR", c) and "TANK" not in c else "tank" if "TANK" in c else c.lower()
 
 
-factories = {k: d for k, d in D.items() if side(k) and d.get("buildoptions") and not num(d.get("speed"))}
+# The game's two optional packs: what each adds to labs and builders. 1: Extra Units, 2: Scavengers.
+SCAV = {p.stem.lower() for p in (G / "units/scavengers").rglob("*.lua")}
+PACK = {}
+for n, f in ((2, "scavenger_units_for_players"), (1, "experimental_extra_units")):
+    for k in re.findall(r'buildoptions\[[^]]*\] = "(\w+)"', (G / f"unitbasedefs/{f}.lua").read_text(encoding="utf-8")): PACK[k] = n
+PACK = {k: n for k, n in PACK.items() if k in SCAV and k in D}
+factories = {k: d for k, d in D.items() if k not in SCAV and side(k) and d.get("buildoptions") and not num(d.get("speed"))}
 made = {}
 for f, d in factories.items():
     for o in lst(d["buildoptions"]): made.setdefault(o.lower(), set()).add(f)
 rows, skipped = [], []
 for k in sorted(D):
     d = D[k]
-    if not (side(k) and num(d.get("speed")) and k in made and k in names) or true(d.get("builder")): continue
+    if not (side(k) and num(d.get("speed")) and (k in made or k in PACK) and k in names) or true(d.get("builder")): continue
     ws = [w for w in weapons(d)]
     if not ws or true(d.get("kamikaze")): skipped.append(k); continue
     main = max(ws, key=lambda w: w["dps"]); mine = [w for w in ws if w["d"] == main["d"]]
-    rows.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), hp=round(num(d["health"])), sp=round(num(d["speed"]), 1), mv=move(d), t=tech(d),
-                     w="Stun" if main["emp"] and main["t"] != "Bomb" else main["t"], wd=main["d"], slots=[w["slot"] for w in mine], r=round(main["r"]), dps=round(sum(w["dps"] for w in mine), 1), aa=int(main["aa"]), gun=int(not main["drone"]), drone=int(any(w["drone"] for w in ws)), na=int(cannot_aim(d, k, [w["slot"] for w in mine])),
+    rows.append(dict(id=k, pk=PACK.get(k, 0), n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), hp=round(num(d["health"])), sp=round(num(d["speed"]), 1), mv=move(d), t=tech(d),
+                     w="Stun" if main["emp"] and main["t"] != "Bomb" else main["t"], wd=main["d"], slots=[w["slot"] for w in mine], r=round(main["r"]), dps=round(sum(w["dps"] for w in mine), 1), aa=int(main["aa"]), gun=int(not main["drone"]), drone=int(any(w["drone"] for w in ws)), na=int(k in OWN_GUN or cannot_aim(d, k, [w["slot"] for w in mine])),
                      sub=int(str(d.get("movementclass", "")).upper().startswith("UBOAT")), mc=str(d.get("movementclass", "")).upper(), pic=str(d.get("buildpic") or k + ".dds")))
 labs = [dict(id=k, n=names.get(k, k), t=tech(d), mv=(lambda mv: max(set(mv), key=mv.count))([move(D[o.lower()]) for o in lst(d["buildoptions"]) if o.lower() in D] or ["bot"]),
              m=round(num(d["metalcost"])), wt=num(d.get("workertime")), opts=[o.lower() for o in lst(d["buildoptions"])], pic=str(d.get("buildpic") or k + ".dds")) for k, d in sorted(factories.items()) if k in names]
@@ -91,6 +101,9 @@ MAIN = {}
 for l in labs:
     b = [o for o in l["opts"] if re.fullmatch(r"...(a?c[kva]|ch|cs|csa|navyconship|spcon|acsub|anavyconsub)", o)]
     if b: l["con"] = MAIN[l["id"]] = b[0]
+known = {u["id"] for u in rows}
+# What a lab makes that is neither reinvented nor a builder: transports, radar, spies. They stay as they are.
+for l in labs: l["help"] = [names[o] for o in l["opts"] if o in D and o in names and not true(D[o].get("builder")) and o not in known]
 first = {o for l in labs if l["t"] < 2 and "con" in l for o in low(D[l["con"]]["buildoptions"])}
 
 
@@ -133,16 +146,16 @@ def does(d, j):
 
 
 builds = []
-for k in sorted({o for l in labs if "con" in l for o in low(D[l["con"]]["buildoptions"])}):
+for k in sorted({o for l in labs if "con" in l for o in low(D[l["con"]]["buildoptions"])}) + sorted((k for k in PACK), key=lambda k: (PACK[k], k)):
     d = D.get(k)
     if not d or num(d.get("speed")) or d.get("buildoptions") or k not in names: continue
     j = job(d, k); cp = sub(d, "customparams"); geo = "geo" in str(d.get("yardmap", "")).lower() or bool(cp.get("geothermal"))
     free = j == "e" and not (geo or num(d.get("windgenerator")) or num(d.get("tidalgenerator")))
-    builds.append(dict(id=k, n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), t=1 if k in first else 2, j=j, wet=int(num(d.get("minwaterdepth")) > 0 or k[3:5] == "uw"), free=int(free), hp=round(num(d.get("health"))), **does(d, j), pic=str(d.get("buildpic") or k + ".dds")))
+    builds.append(dict(id=k, pk=PACK.get(k, 0), n=names[k], m=round(num(d["metalcost"])), e=round(num(d.get("energycost"))), t=1 if k in first else 2, j=j, wet=int(num(d.get("minwaterdepth")) > 0 or k[3:5] == "uw"), free=int(free), hp=round(num(d.get("health"))), **does(d, j), pic=str(d.get("buildpic") or k + ".dds")))
 # What no builder may lose: the plain power source of its tier, and everything no other building stands in for.
 for b in builds:
-    same = [x for x in builds if x["free"] and x["id"][:3] == b["id"][:3] and x["t"] == b["t"] and x["wet"] == b["wet"]]
-    b["must"] = int(b["j"] in "mcnksrw" or bool(b["free"]) and b["m"] == min(x["m"] for x in same))
+    same = [x for x in builds if x["free"] and x["id"][:3] == b["id"][:3] and x["t"] == b["t"] and x["wet"] == b["wet"] and not x["pk"]]
+    b["must"] = int(not b["pk"] and (b["j"] in "mcnksrw" or bool(b["free"]) and b["m"] == min(x["m"] for x in same)))
 for b in builds:   # at sea the tide is the plain power source
     if b["j"] == "e" and b["wet"] and num(D[b["id"]].get("tidalgenerator")): b["must"] = 1
     b.pop("free")

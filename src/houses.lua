@@ -33,7 +33,7 @@ local function roll(b, U)
 		u.luck = (r("l1") % 101 + r("l2") % 101 - 100) * c.spread
 		u.L = u.luck >= 0 and 1 + u.luck / 8000 or 1 / (1 - u.luck / 8000)
 		if not b.high and r("gun") % 2 == 0 then
-			local cand = filter(U, function(g) return g.g and g.w ~= "Bomb" and (g.w == "Torpedo") == (j == "t") and (g.aa == 1) == (j == "a") and g.w ~= b.w and g.r * 5 >= b.r * 3 and g.r * 5 <= b.r * 8 and g.m <= b.m * 6
+			local cand = filter(U, function(g) return g.g and SL.has(c, g) and g.w ~= "Bomb" and (g.w == "Torpedo") == (j == "t") and (g.aa == 1) == (j == "a") and g.w ~= b.w and g.r * 5 >= b.r * 3 and g.r * 5 <= b.r * 8 and g.m <= b.m * 6
 				and (c.legion or g.id:sub(1, 3) ~= "leg") end)
 			if #cand > 0 then u.gun = cand[r("which") % #cand + 1] end
 		end
@@ -135,7 +135,7 @@ end
 if c.houses > 0 then
 	local B, U, new = SL.houses(), SL.units(), {}
 	for i = 1, #B do
-		local u = UnitDefs[B[i].id] and (c.legion or B[i].id:sub(1, 3) ~= "leg") and roll(B[i], U)
+		local u = UnitDefs[B[i].id] and SL.has(c, B[i]) and (c.legion or B[i].id:sub(1, 3) ~= "leg") and roll(B[i], U)
 		if u then u.hue = num(hash({ 1, 2, 3, 4 }, B[i].id)) % 360; new[B[i].id] = make(u) end
 	end
 	for id, d in pairs(new) do UnitDefs[id] = d end
@@ -153,4 +153,6 @@ if c.pace ~= 100 then
 		end
 	end
 end
+-- The option that loads the unit packs also adds their plain units to labs and builders after this. Menus are finished: refuse.
+for _, d in pairs(UnitDefs) do if d.buildoptions then setmetatable(d.buildoptions, { __newindex = function() end }) end end
 Spring.Echo("[Apex Randomizer] ready, seed " .. c.seed)
