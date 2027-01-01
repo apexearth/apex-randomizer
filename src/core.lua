@@ -51,14 +51,13 @@ end
 function core.encode(c) return "SL1." .. table.concat(c.n, ".") .. "." .. c.seed end
 
 -- Tier strength, and bringing units that are far off back towards what the normal game gives; see lift in core.js.
+local KIND = { aa = 2.48, Bomb = 2.91, Stun = 2.83, Torpedo = 1.04 }
 local function lift(c, m, hp, dps, g, sp, mv, p0, t)
-	local E, R, V = 168 * (m / 130) ^ 0.866, g.r / 450, max(10, sp) / 70
-	local x, fix = (c.power / 10) ^ (1.09 * t) * m / p0 * 168 / E, 1
-	if g.aa ~= 1 and g.w ~= "Bomb" and g.w ~= "Stun" and g.w ~= "Torpedo" and dps > 0 then
-		x = x * R ^ 0.4 * V ^ 0.15
-		fix = (E * R ^ -0.8 * V ^ -0.3 * (mv == "air" and 0.8 or 1) / sqrt(hp * dps)) ^ 0.7
-	end
-	return max(0.4, min(8, x * max(0.6, min(1.7, fix))))
+	local E, R, V = 168 * (m / 130) ^ 0.866, g.w == "Bomb" and 1 or max(100, g.r) / 450, max(10, sp) / 70
+	local y = (c.power / 10) ^ (1.05 * t) * m / p0 * 168 / E * R ^ 0.4 * V ^ 0.15
+	if dps <= 0 then return max(0.4, min(5, y)) end
+	local x = E * (KIND[g.aa == 1 and "aa" or g.w] or 1) * R ^ -0.8 * V ^ -0.3 * (mv == "air" and 0.8 or 1) / sqrt(hp * dps)
+	return max(0.3, min(5, y * (x < 1 and max(0.35, x ^ 0.9) or min(1.5, x ^ 0.6))))
 end
 local function stats(c, u, p0)
 	local b, g = u.body, u.gun
@@ -161,7 +160,7 @@ function core.roll(c, U, each)
 		local boats = of(function(u) return u.mv == "sea" and u.w ~= "Torpedo" end)
 		local guns = of(function(u) return u.g and u.w ~= "Torpedo" end)
 		local wetguns = of(function(u) return u.g and u.mv == "sea" end)
-		local used, p, step = {}, 130, round(10 * (c.power / 10) ^ 0.85)
+		local used, p, step = {}, 130, c.power
 		for t = 0, c.tiers - 1 do
 			for l = 0, c.labs - 1 + (c.water and 1 or 0) do
 				local wet = l == c.labs

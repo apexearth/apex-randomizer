@@ -1,7 +1,7 @@
-import { LABS, makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=40be2b79';
+import { LABS, makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=4857825c';
 const SITE = 'https://apexearth.github.io/apex-randomizer/#';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const [CAT, SLOTS] = await Promise.all(['catalog.json?v=40be2b79', 'slots.json?v=40be2b79'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
+const [CAT, SLOTS] = await Promise.all(['catalog.json?v=4857825c', 'slots.json?v=4857825c'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
   .catch(() => { $('title').textContent = 'The unit list did not load'; $('intro').textContent = 'Check your connection and reload the page.'; throw new Error('data'); });
 const core = makeCore(CAT), LAB = Object.fromEntries(CAT.labs.map(l => [l.id, l])), X = Object.fromEntries(CAT.extra.map(l => [l.id, l]));
 
@@ -15,7 +15,7 @@ const BUB = [POW.shield, ['Wide shield', 'its bubble also covers its neighbours'
 const mix = w => ({ houses: Math.min(100, w * 2), shields: r5(w * 0.25), menus: Math.min(100, r5(w * 1.5)), builders: Math.min(100, r5(w * 1.5)), weapons: w, moves: r5(w * 0.6), powers: r5(w * 0.6), size: Math.round((1 + w * 0.03) * 2) / 2, spread: r5(w * 0.8) }), ODD = Object.keys(mix(0));
 const PRESETS = [
   ['A little strange', { ...DEFAULTS, ...mix(20) }], ['Normal units, new labs', { ...DEFAULTS, ...mix(0) }], ['Flying circus', { ...DEFAULTS, ...mix(40), moves: 90, water: true }],
-  ['Pocket titans', { ...DEFAULTS, ...mix(25), size: 4, power: 5 }], ['Total chaos', { ...DEFAULTS, ...mix(100), tiers: 5, per: 10, labs: 3, water: true }],
+  ['Pocket titans', { ...DEFAULTS, ...mix(25), size: 4, power: 4 }], ['Total chaos', { ...DEFAULTS, ...mix(100), tiers: 5, per: 10, labs: 3, water: true }],
 ];
 
 const keep = { get: () => { try { return JSON.parse(localStorage.getItem('shuffled-labs') || '[]').filter(s => decode(s)); } catch { return []; } }, set: v => { try { localStorage.setItem('shuffled-labs', JSON.stringify(v)); } catch { /* private window */ } } };
@@ -71,7 +71,7 @@ function draw(soon) {
   const note = (k, t) => { $('n-' + k).hidden = !t; $('n-' + k).textContent = t; };
   const pm = v => core.paced(c, v);
   note('pace', 'Cheaper, quicker to build. Changes units, labs and buildings, not your commander.');
-  note('power', `Average unit: ${fmt(pm(P[0]))} metal in tier 1` + (n > 1 ? `, ${fmt(pm(P[n - 1]))} in tier ${n}. Price rises less than strength, so moving up pays.` : '.') + (P[n - 1] > 60000 ? ' Few games last long enough to build that.' : ''));
+  note('power', `Average unit: ${fmt(pm(P[0]))} metal in tier 1` + (n > 1 ? `, ${fmt(pm(P[n - 1]))} in tier ${n}.` : '.') + (P[n - 1] > 60000 ? ' Few games last long enough to build that.' : ''));
   note('per', `${c.factions * n * (c.labs + (c.water ? 1 : 0)) * c.per} units in this game.`);
   note('factions', c.factions === 2 ? 'Armada players get the first, Cortex the second.' : c.factions === 3 ? 'Armada, Cortex and Legion players each get one.' : 'Everyone builds the same units.');
   if (document.activeElement !== $('code')) $('code').value = code;

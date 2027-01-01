@@ -18,7 +18,7 @@ const NA = 'Rust Glass Thunder Velvet Iron Cinder Hollow Copper Midnight Salt Em
 const NB = 'Choir Legion Foundry Syndicate Herd Orchard Armada Union Parade Swarm Court Garrison Circus Pact Engine Brigade'.split(' ');
 const MOVEWORD = { air: 'Flying', hover: 'Hover', sea: 'Floating' };
 const POWERWORD = { cloak: 'Ghost', regen: 'Healing', blast: 'Volatile', jam: 'Jammer', twin: 'Twin', shove: 'Slamming', learn: 'Rising', shield: 'Shielded', cluster: 'Cluster', bounce: 'Bouncing' };
-export const DEFAULTS = { seed: '', tiers: 4, power: 4, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true, menus: 30, builders: 30, shields: 5, houses: 40, pace: 150 };
+export const DEFAULTS = { seed: '', tiers: 4, power: 3, weapons: 20, moves: 10, powers: 10, spread: 15, size: 1.5, per: 8, labs: 2, factions: 2, mix: true, fair: true, water: false, color: true, legion: true, menus: 30, builders: 30, shields: 5, houses: 40, pace: 150 };
 
 const div = (a, b) => (a - a % b) / b;
 // Prices and health a person would have picked: 87, 435, 1230, 23400.
@@ -43,8 +43,8 @@ export function makeCore(CAT) {
   const guns = U.filter(u => u.gun && u.w !== 'Torpedo'), wetguns = U.filter(u => u.gun && boats(u));
   const of = (list, side, c) => list.filter(u => side ? u.id.startsWith(side) : c.legion || c.factions > 2 || !u.id.startsWith('leg'));
 
-  // A tier is `power` times as strong as the last but costs less than that times more, so moving up pays.
-  const step = c => Math.round(10 * c.power ** 0.85);
+  // A tier is `power` times as strong as the last and costs that much more.
+  const step = c => Math.round(10 * c.power);
   // Pace: everything except commanders costs and takes this much less.
   const paced = (c, v) => Math.max(1, nice(v * 100 / c.pace));
   function prices(c) { const out = []; let p = 130; for (let t = 0; t < c.tiers; t++) { out.push(p); p = Math.min(100000, div(p * step(c), 10)); } return out; }
@@ -102,12 +102,15 @@ export function makeCore(CAT) {
   // What a unit's health and damage are multiplied by. First, its tier: `power` times the last, for its share of the tier's price.
   // Second, units far from what the normal game gives for the price, range and speed are brought most of the way back.
   // The normal game: root of health x damage = 168 x (price / 130)^0.866 x (range / 450)^-0.8 x (speed / 70)^-0.3.
-  // The 1.09 makes the average step come out at `power` (test/tiers.mjs).
+  // The 1.05 makes the average step come out at `power` (test/tiers.mjs).
+  const KIND = { aa: 2.48, Bomb: 2.91, Stun: 2.83, Torpedo: 1.04 };
   function lift(c, m, hp, dps, gun, sp, mv, p0, t) {
-    const E = 168 * (m / 130) ** 0.866, R = gun.r / 450, V = Math.max(10, sp) / 70, role = !gun.aa && gun.w !== 'Bomb' && gun.w !== 'Stun' && gun.w !== 'Torpedo' && dps > 0;
-    const tier = c.power ** (1.09 * t) * m / p0 * 168 / E * (role ? R ** 0.4 * V ** 0.15 : 1);
-    const fix = role ? (E * R ** -0.8 * V ** -0.3 * (mv === 'air' ? 0.8 : 1) / Math.sqrt(hp * dps)) ** 0.7 : 1;
-    return Math.max(0.4, Math.min(8, tier * Math.max(0.6, Math.min(1.7, fix))));
+    const E = 168 * (m / 130) ** 0.866, bomb = gun.w === 'Bomb', R = bomb ? 1 : Math.max(100, gun.r) / 450, V = Math.max(10, sp) / 70;
+    const tier = c.power ** (1.05 * t) * m / p0 * 168 / E * R ** 0.4 * V ** 0.15;
+    if (dps <= 0) return Math.max(0.4, Math.min(5, tier));
+    // Anti-air, bombs and stun guns have their own usual strength. Too strong is taken back further than too weak is made up.
+    const x = E * (KIND[gun.aa ? 'aa' : gun.w] || 1) * R ** -0.8 * V ** -0.3 * (mv === 'air' ? 0.8 : 1) / Math.sqrt(hp * dps);
+    return Math.max(0.3, Math.min(5, tier * (x < 1 ? Math.max(0.35, x ** 0.9) : Math.min(1.5, x ** 0.6))));
   }
   function stats(c, body, gun, mv, k100, pow, luck, last, bub, p0, t) {
     const k = k100 / 100, L = luck >= 0 ? 1 + luck / 8000 : 1 / (1 - luck / 8000), q = Math.sqrt(L);
