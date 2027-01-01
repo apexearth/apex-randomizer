@@ -17,12 +17,12 @@ header { display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center; pa
 .btn { display: inline-flex; align-items: center; min-height: 44px; padding: 0 18px; border-radius: 6px; border: 2px solid var(--edge); background: var(--coal); font-weight: 600; color: inherit; text-decoration: none }
 .btn:hover { background: #335443; color: inherit } .btn:disabled { opacity: .45; cursor: default }
 .hot { background: linear-gradient(#1b567c, var(--go)); border-color: #1d6fa5; color: #fff } .hot:hover { background: var(--goUp); color: #fff }
-.words { padding: 24px 28px 28px; background: linear-gradient(100deg, #8fc06a, #74b56f 48%, #57a67c); color: #131c18; display: flex; flex-direction: column; gap: 18px } .words :focus-visible { outline-color: #0b3f66 }
+.words { padding: 24px 28px 28px; background: linear-gradient(100deg, #466f48, #3d684a 48%, #34604c); color: #f1f5ee; display: flex; flex-direction: column; gap: 18px } .words :focus-visible { outline-color: var(--haz) }
 .preset { min-height: 44px; padding: 6px 12px; border-radius: 6px; border: 2px solid var(--edge); background: var(--coal); color: #f4f6f2; font-weight: 600 }
 .preset:hover { background: #335443 } .preset.on { background: var(--go); color: #fff; border-color: #0d4a75 }
 #sentence { font-size: clamp(20px, 2vw, 28px); line-height: 1.5; font-weight: 500; max-width: 1240px }
-.say { display: inline; border: 0; border-bottom: 3px solid var(--go); border-radius: 4px 4px 0 0; background: transparent; padding: 0 .12em; font-weight: 700; color: #08325a; line-height: 1.2 }
-.say:hover { background: rgba(255,255,255,.35) } .say.on { background: var(--go); color: #fff }
+.say { display: inline; border: 0; border-bottom: 3px solid #7fb8e3; border-radius: 4px 4px 0 0; background: transparent; padding: 0 .12em; font-weight: 700; color: #c4e2fa; line-height: 1.2 }
+.say:hover { background: rgba(255,255,255,.14) } .say.on { background: var(--go); color: #fff }
 .nb { white-space: nowrap }
 .cols { display: flex; flex-wrap: wrap; align-items: stretch }
 aside { flex: 1 1 320px; max-width: 100%; padding: 24px 28px 32px; background: #1d3026; display: flex; flex-direction: column; gap: 16px }
