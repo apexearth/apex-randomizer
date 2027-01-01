@@ -175,6 +175,7 @@ local function build(u, t)
 		d.cruisealtitude = max(150, n0(d.cruisealtitude))
 	end
 	if u.flew then d.corpse = nil end
+	if d.canfly and (u.flew or u.gun ~= b) and u.gun.w ~= "Bomb" and u.gun.aa ~= 1 then d.cruisealtitude = max(40, min(n0(d.cruisealtitude, 105), floor(n0(w.range) * 0.35))) end
 	if u.pow then power[u.pow](d, u, w, t); cp.sl_power = u.pow end
 	if c.color and (u.gun ~= b or u.pow) and w.weapontype ~= "Flame" then w.rgbcolor = tint(u.hue); if w.rgbcolor2 then w.rgbcolor2 = tint(u.hue + 40) end end
 	cp.i18n_en_humanname, cp.sl_key, cp.sl_body = u.name, u.key, b.id

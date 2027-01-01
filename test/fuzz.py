@@ -65,6 +65,10 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d, e5)
     end
   end
   for n, u in pairs(U) do for wn, w in pairs(u.weapondefs or {}) do local m = w.damage or {}; if (tonumber(m.vtol) or 0) > 2 * (tonumber(m.default) or 0) and tonumber(m.shields) ~= tonumber(m.vtol) then bad[#bad + 1] = n .. " " .. wn .. " cannot hurt a shielded plane" end end end
+  local pace = tonumber(setup:match("^SL1" .. ("%.%d+"):rep(15) .. "%.(%d+)%.")) or 100
+  if pace ~= 100 then for _, n in ipairs({ "armcom", "corcom", "armsilo", "armamd" }) do local a, b = tonumber(U[n].metalcost), tonumber(fix(defs[n]()).metalcost); local want = n:find("com$") and 1 or 100 / pace
+    if math.abs(a / b / want - 1) > 0.06 then bad[#bad + 1] = n .. " costs " .. a .. ", was " .. b .. " at pace " .. pace end end end
+  for n, u in pairs(U) do if u.canfly and (u.customparams or {}).sl_key then for _, w in pairs(u.weapondefs or {}) do local r = tonumber(w.range) or 0; if w == u.weapondefs.slgun and w.weapontype ~= "AircraftBomb" and not (w.damage.vtol and tonumber(w.damage.vtol) > 2 * (tonumber(w.damage.default) or 0)) and r > 120 and tonumber(u.cruisealtitude) > r * 0.5 then bad[#bad + 1] = n .. " flies at " .. u.cruisealtitude .. " with range " .. r end end end end
   local kin, reinvented = {}, 0
   for n, u in pairs(U) do
     local cp = u.customparams or {}
@@ -85,7 +89,7 @@ run = lua.eval("""function(defs, legion, setup, a, b, c, d, e5)
         local ref = w.customparams and w.customparams.speceffect_def; if ref and not (ref:sub(1, #n + 1) == n .. "_" and u.weapondefs[ref:sub(#n + 2)]) then say("split shot " .. ref) end
       end
       -- Same price for the same thing: what it makes for each metal stays near normal.
-      local ratio = tonumber(u.metalcost) / tonumber(o.metalcost)
+      local ratio = tonumber(u.metalcost) / tonumber(o.metalcost) * pace / 100
       local function per(k) local a, b = tonumber(u[k]) or 0, tonumber(o[k]) or 0; return b > 0 and a / b / ratio or nil end
       for _, k in ipairs({ "energymake", "extractsmetal", "tidalgenerator", "workertime" }) do local x = per(k); if x and tonumber(o.metalcost) > 20 and not (n:sub(4) == "win") and (x > 1.75 or x < 0.4) then say(k .. " for its price is " .. x) end end
       if tonumber(o.extractsmetal) and tonumber(o.extractsmetal) > 0 then local t = tostring(ocp.metal_extractor); kin[t] = kin[t] or {}; kin[t][string.format("%.3f", u.extractsmetal / o.extractsmetal)] = n end
@@ -146,7 +150,7 @@ defs = lua.table_from({m[1]: lua.eval("function() return " + m[2] + " end") for 
 fails = 0
 for i in range(FROM, FROM + N):
     q = random.Random(i); p = lambda a, b, s=1: q.randrange(a, b + 1, s)
-    more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}."
+    more = "" if i % 4 == 0 else f"{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(50,300,25)}."
     code = sys.argv[2] if len(sys.argv) > 2 and sys.argv[2] != '-' and i == FROM else f"SL1.{p(1,6)}.{p(15,80,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(0,100,5)}.{p(10,40,5)}.{p(4,12)}.{p(1,3)}.{p(1,3)}.{p(0,31)}.{more}fuzz-{i}"
     e = run(defs, q.random() < 0.5 and code.split(".")[1] != "9", code, *slots)
     if e:

@@ -16,7 +16,8 @@ local o = {}
 for id, n, m, mv, w, r, aa, g, dps, s in (SL.raw .. ";"):gmatch("([^,;]+),([^,;]+),(%d+),(%a),(%d+),(%d+),(%d),(%d),(%d+),([%d%+]+);") do
 local slots = {}
 for x in s:gmatch("%d+") do slots[#slots + 1] = tonumber(x) end
-o[#o + 1] = { id = id, n = n, m = tonumber(m), mv = SL.M[mv], sub = mv == "u", w = SL.K[tonumber(w)], r = tonumber(r), aa = tonumber(aa), dps = tonumber(dps), g = g % 2 == 1, na = tonumber(g) > 1, slots = slots }
+local d = UnitDefs[id] or {}
+o[#o + 1] = { id = id, n = n, m = tonumber(m), hp = tonumber(d.health) or 0, sp = tonumber(d.speed) or 0, mv = SL.M[mv], sub = mv == "u", w = SL.K[tonumber(w)], r = tonumber(r), aa = tonumber(aa), dps = tonumber(dps), g = g % 2 == 1, na = tonumber(g) > 1, slots = slots }
 end
 return o
 end

@@ -45,12 +45,22 @@ function core.decode(s)
 	for d in s:gsub("^SL1%.", ""):gmatch("(%d+)%.") do n[#n + 1] = tonumber(d) end
 	local b = n[11]
 	return { n = n, tiers = n[1], power = n[2], weapons = n[3], moves = n[4], powers = n[5], spread = n[6], size = n[7] * 10, per = n[8], labs = n[9], factions = n[10],
-		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, shields = n[14] or 0, houses = n[15] or 0, seed = seed ~= "surprise" and seed or nil }
+		mix = b % 2 >= 1, fair = b % 4 >= 2, water = b % 8 >= 4, color = b % 16 >= 8, legion = b % 32 >= 16 or n[10] > 2, menus = n[12] or 0, builders = n[13] or 0, shields = n[14] or 0, houses = n[15] or 0, pace = n[16] or 100, seed = seed ~= "surprise" and seed or nil }
 end
 
 function core.encode(c) return "SL1." .. table.concat(c.n, ".") .. "." .. c.seed end
 
-local function stats(c, u)
+-- Tier strength, and bringing units that are far off back towards what the normal game gives; see lift in core.js.
+local function lift(c, m, hp, dps, g, sp, mv, p0, t)
+	local E, R, V = 168 * (m / 130) ^ 0.866, g.r / 450, max(10, sp) / 70
+	local x, fix = (c.power / 10) ^ (1.09 * t) * m / p0 * 168 / E, 1
+	if g.aa ~= 1 and g.w ~= "Bomb" and g.w ~= "Stun" and g.w ~= "Torpedo" and dps > 0 then
+		x = x * R ^ 0.4 * V ^ 0.15
+		fix = (E * R ^ -0.8 * V ^ -0.3 * (mv == "air" and 0.8 or 1) / sqrt(hp * dps)) ^ 0.7
+	end
+	return max(0.4, min(8, x * max(0.6, min(1.7, fix))))
+end
+local function stats(c, u, p0)
 	local b, g = u.body, u.gun
 	local k, x = u.k / 100, u.luck
 	local L = x >= 0 and 1 + x / 8000 or 1 / (1 - x / 8000)
@@ -62,11 +72,11 @@ local function stats(c, u)
 	if n > 4 then n = 4 + (n - 4) * 0.3 end
 	-- Cheap units get more for their metal than dear ones; see core.js.
 	local function less(x, p) return x < 1 and x ^ p or x end
-	u.ownk = less(k, 0.75) * q
-	u.gunk = g == b and u.ownk or less(n, 0.75) * q
-	if u.bub == 4 then u.gunk, u.ownk = u.gunk / 4, u.ownk / 4 end
-	u.hpk = less(k, 0.9) * q * (flew and 0.6 or fell and 1.6 or 1)
 	u.spk = (flew and 2 or fell and 0.4 or u.mv == "hover" and b.mv ~= "hover" and 1.2 or 1)
+	local hpk, gk = less(k, 0.9) * (flew and 0.6 or fell and 1.6 or 1), g == b and less(k, 0.75) or less(n, 0.75)
+	local F = q * lift(c, b.m * k, b.hp * hpk, g.dps * gk, g, b.sp * u.spk, u.mv, p0, tonumber(u.key:match("^%d+%.(%d+)")))
+	u.ownk, u.gunk, u.hpk = less(k, 0.75) * F, gk * F, hpk * F
+	if u.bub == 4 then u.gunk, u.ownk = u.gunk / 4, u.ownk / 4 end
 end
 
 local function unit(c, base, key, p0, pool, boats, guns, wet, used)
@@ -129,7 +139,7 @@ local function unit(c, base, key, p0, pool, boats, guns, wet, used)
 	local bub = pow == "shield" and bubble(r("bub")) or nil
 	if gun.w ~= "Bomb" and r("aegis") % 100 < c.shields then pow, bub = "shield", 4 end
 	local u = { key = key, body = body, gun = gun, mv = mv, S = SIZES[pick.s], k = pick.k, pow = pow, luck = (r("l1") % 101 + r("l2") % 101 - 100) * c.spread, hue = r("hue") % 360, bub = bub }
-	stats(c, u)
+	stats(c, u, p0)
 	local s = u.S
 	local n = { s >= 300 and "Titan" or s >= 175 and "Mighty" or s >= 130 and "Heavy" or s <= 60 and "Flimsy" or s <= 80 and "Light" or nil }
 	n[#n + 1] = pword(u)
@@ -151,7 +161,7 @@ function core.roll(c, U, each)
 		local boats = of(function(u) return u.mv == "sea" and u.w ~= "Torpedo" end)
 		local guns = of(function(u) return u.g and u.w ~= "Torpedo" end)
 		local wetguns = of(function(u) return u.g and u.mv == "sea" end)
-		local used, p = {}, 130
+		local used, p, step = {}, 130, round(10 * (c.power / 10) ^ 0.85)
 		for t = 0, c.tiers - 1 do
 			for l = 0, c.labs - 1 + (c.water and 1 or 0) do
 				local wet = l == c.labs
@@ -159,7 +169,7 @@ function core.roll(c, U, each)
 					each(f, t, l, i, unit(c, base, f .. "." .. t .. "." .. l .. "." .. i, p, wet and sea or land, boats, wet and wetguns or guns, wet, used), p)
 				end
 			end
-			p = min(100000, div(p * c.power, 10))
+			p = min(100000, div(p * step, 10))
 		end
 	end
 end

@@ -48,7 +48,7 @@ local function roll(b, U)
 		if u.pow == "shield" then u.bub = SL.bubble(r("bub")) end
 	end
 	local q, g = u.q / 100, u.rng / 100
-	u.pay = (j == "m" and q ^ 1.5 or j == "s" and q ^ 0.8 or (j == "r" or j == "u") and g ^ 1.2 or j == "n" and q * g ^ 0.5 or q) * u.eff / 100 * (u.pow == "metal" and 1.35 or SL.pay(u)) * (c.fair and u.L or 1)
+	u.pay = ((j == "r" or j == "u") and g ^ 1.2 or (arms or j == "w") and q or (q > 1 and q ^ 0.75 or q) * (j == "n" and g ^ 0.5 or 1)) * u.eff / 100 * (u.pow == "metal" and 1.2 or (arms or u.pow == "shield") and SL.pay(u) or 1) * (c.fair and u.L or 1)
 	return u
 end
 
@@ -145,4 +145,12 @@ for _, d in pairs(UnitDefs) do for _, w in pairs(d.weapondefs or {}) do
 	local m = w.damage
 	if m and n0(m.vtol) > 2 * n0(m.default) and n0(m.vtol) > n0(m.shields) then m.shields = m.vtol end
 end end
+-- Pace: everything costs and takes less (or more). Wrecks follow, because the game works them out from the price.
+if c.pace ~= 100 then
+	for id, d in pairs(UnitDefs) do
+		if not (d.customparams and d.customparams.iscommander) then
+			for _, k in ipairs({ "metalcost", "energycost", "buildtime" }) do if n0(d[k]) > 0 then d[k] = max(1, nice(n0(d[k]) * 100 / c.pace)) end end
+		end
+	end
+end
 Spring.Echo("[Apex Randomizer] ready, seed " .. c.seed)

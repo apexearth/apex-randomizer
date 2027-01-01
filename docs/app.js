@@ -1,7 +1,7 @@
-import { LABS, makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=b61bbf28';
+import { LABS, makeCore, encode, decode, cleanSeed, newSeed, DEFAULTS } from './core.js?v=40be2b79';
 const SITE = 'https://apexearth.github.io/apex-randomizer/#';
 const $ = id => document.getElementById(id), esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const [CAT, SLOTS] = await Promise.all(['catalog.json?v=b61bbf28', 'slots.json?v=b61bbf28'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
+const [CAT, SLOTS] = await Promise.all(['catalog.json?v=40be2b79', 'slots.json?v=40be2b79'].map(f => fetch(f).then(r => { if (!r.ok) throw new Error(f); return r.json(); })))
   .catch(() => { $('title').textContent = 'The unit list did not load'; $('intro').textContent = 'Check your connection and reload the page.'; throw new Error('data'); });
 const core = makeCore(CAT), LAB = Object.fromEntries(CAT.labs.map(l => [l.id, l])), X = Object.fromEntries(CAT.extra.map(l => [l.id, l]));
 
@@ -23,6 +23,7 @@ let c = { ...DEFAULTS }, hl = null, ex = 1, f = 0, back = [], saved = keep.get()
 const strangeOf = () => { let best = 0, bd = 1e9; for (let w = 0; w <= 100; w += 5) { const m = mix(w), d = Math.abs(m.weapons - c.weapons) + Math.abs(m.moves - c.moves) / 0.6 + Math.abs(m.powers - c.powers) / 0.6 + Math.abs(m.size - c.size) / 0.03 + Math.abs(m.spread - c.spread) / 0.8 + (Math.abs(m.menus - c.menus) + Math.abs(m.builders - c.builders)) / 1.5 + Math.abs(m.shields - c.shields) + Math.abs(m.houses - c.houses) / 2; if (d < bd) { bd = d; best = w; } } return best; };
 
 const RANGE = [
+  ['Pace', [['pace', 'Pace of the game', 50, 300, 25]]],
   ['Tiers', [['tiers', 'How many tiers', 1, 6, 1], ['power', 'Power jump per tier', 1.5, 8, 0.5]]],
   ['Units', [['weapons', 'Swapped weapons', 0, 100, 5], ['moves', 'Changed movement', 0, 100, 5], ['powers', 'Special powers', 0, 100, 5], ['shields', 'Shield carriers', 0, 100, 5], ['size', 'Out-of-class bodies', 1, 4, 0.5], ['spread', 'Strength spread', 0, 100, 5]]],
   ['Buildings and builders', [['houses', 'Reinvented buildings', 0, 100, 5], ['menus', 'Shuffled build menus', 0, 100, 5], ['builders', 'Odd builders', 0, 100, 5]]],
@@ -36,9 +37,11 @@ $('controls').innerHTML = `<div class="row strange" data-row="strange"><div><lab
 
 const NUM = ['no', 'one', 'two', 'three', 'four', 'five', 'six'], many = v => v === 0 ? 'None' : v <= 10 ? 'A few' : v <= 20 ? 'A fifth' : v === 25 ? 'A quarter' : v <= 35 ? 'A third' : v < 65 ? 'About half' : v < 90 ? 'Most' : v < 100 ? 'Nearly all' : 'All', low = s => s[0].toLowerCase() + s.slice(1);
 const classX = () => { const v = c.size ** 3; return v < 10 ? Math.round(v * 10) / 10 : Math.round(v); };
+const PACE = () => c.pace < 100 ? 'slow' : c.pace === 100 ? 'normal speed' : c.pace <= 150 ? 'quick' : c.pace <= 200 ? 'fast' : 'very fast';
 function sentence() {
   const say = (k, pre, txt, post = '') => `${pre}<span class="nb"><button class="say${hl === k || (hl === 'strange' && ODD.includes(k)) ? ' on' : ''}" data-jump="${k}">${txt}</button>${post}</span>`;
-  return [say('tiers', 'You get ', NUM[c.tiers] + (c.tiers > 1 ? ' tiers' : ' tier'), c.tiers > 1 ? ',' : '.'), c.tiers > 1 ? say('power', ' each ', c.power + '×') + ' as strong as the last.' : '',
+  const cheap = Math.round((1 - 100 / c.pace) * 100);
+  return [say('pace', 'The game is ', PACE()) + (c.pace === 100 ? ', at normal prices. ' : `: everything costs ${Math.abs(cheap)}% ${cheap > 0 ? 'less' : 'more'} and builds ${cheap > 0 ? 'faster' : 'slower'}. `), say('tiers', 'You get ', NUM[c.tiers] + (c.tiers > 1 ? ' tiers' : ' tier'), c.tiers > 1 ? ',' : '.'), c.tiers > 1 ? say('power', ' each ', c.power + '×') + ' as strong as the last.' : '',
     say('weapons', ' ', many(c.weapons)) + ' of the units carry another unit’s gun, ', say('moves', '', low(many(c.moves))) + ' move in a way they never did before, and ', say('powers', '', low(many(c.powers))) + ' have a special power.', say('shields', ' ', many(c.shields)) + ' are shield carriers.',
     c.size === 1 ? say('size', ' Bodies ', 'stay in their own class', '.') : say('size', ' Bodies can be up to ', classX() + '× stronger or weaker') + ' than usual.', say('spread', ' Units in the same tier are ', c.spread === 0 ? 'evenly matched' : c.spread <= 15 ? 'nearly even' : c.spread <= 40 ? 'a bit uneven' : c.spread <= 75 ? 'very uneven' : 'wildly uneven', ','),
     say('fair', ' and prices ', c.fair ? 'match their strength' : 'don’t warn you', '.'), say('factions', c.factions > 1 ? ' There are ' : ' There is ', NUM[c.factions] + (c.factions > 1 ? ' factions' : ' faction')), say('mix', ' built from ', c.mix ? 'everyone’s parts' : c.factions > 1 ? 'their own parts' : 'its own parts', ','),
@@ -60,13 +63,15 @@ function draw(soon) {
   $('presets').innerHTML = PRESETS.map(([name, p], i) => `<button class="preset${Object.keys(p).every(k => k === 'seed' || p[k] === c[k]) ? ' on' : ''}" data-preset="${i}">${name}</button>`).join('');
   $('savedLine').hidden = !saved.length;
   $('saved').innerHTML = saved.map((s, i) => `<button class="preset${s === code ? ' on' : ''}" data-saved="${i}">${esc(decode(s).seed)}</button>`).join('');
-  const sw = strangeOf(), show = { strange: sw === 0 ? 'Normal' : sw <= 20 ? 'A little' : sw <= 45 ? 'Quite' : sw <= 70 ? 'Very' : sw < 100 ? 'Wild' : 'Total chaos', tiers: n, power: c.power + '×', size: c.size === 1 ? 'None' : 'up to ' + classX() + '×', factions: c.factions, labs: c.labs, per: c.per };
+  const sw = strangeOf(), show = { strange: sw === 0 ? 'Normal' : sw <= 20 ? 'A little' : sw <= 45 ? 'Quite' : sw <= 70 ? 'Very' : sw < 100 ? 'Wild' : 'Total chaos', tiers: n, power: c.power + '×', size: c.size === 1 ? 'None' : 'up to ' + classX() + '×', factions: c.factions, labs: c.labs, per: c.per, pace: c.pace / 100 + '×' };
   for (const k of ['strange', ...RANGE.flatMap(r => r[1].map(i => i[0]))]) { const v = k === 'strange' ? sw : c[k], el = $('r-' + k); if (el.value !== String(v)) el.value = v; const t = String(show[k] ?? v + '%'); $('o-' + k).textContent = t; el.setAttribute('aria-valuetext', t); }
   for (const [k] of TICKS) $('r-' + k).checked = c[k] || (k === 'legion' && c.factions > 2);
   $('r-legion').disabled = c.factions > 2;
   document.querySelectorAll('[data-row]').forEach(e => e.classList.toggle('on', e.dataset.row === hl));
   const note = (k, t) => { $('n-' + k).hidden = !t; $('n-' + k).textContent = t; };
-  note('power', `Average unit: ${fmt(P[0])} metal in tier 1` + (n > 1 ? `, ${fmt(P[n - 1])} in tier ${n}.` : '.') + (P[n - 1] > 60000 ? ' Few games last long enough to build that.' : ''));
+  const pm = v => core.paced(c, v);
+  note('pace', 'Cheaper, quicker to build. Changes units, labs and buildings, not your commander.');
+  note('power', `Average unit: ${fmt(pm(P[0]))} metal in tier 1` + (n > 1 ? `, ${fmt(pm(P[n - 1]))} in tier ${n}. Price rises less than strength, so moving up pays.` : '.') + (P[n - 1] > 60000 ? ' Few games last long enough to build that.' : ''));
   note('per', `${c.factions * n * (c.labs + (c.water ? 1 : 0)) * c.per} units in this game.`);
   note('factions', c.factions === 2 ? 'Armada players get the first, Cortex the second.' : c.factions === 3 ? 'Armada, Cortex and Legion players each get one.' : 'Everyone builds the same units.');
   if (document.activeElement !== $('code')) $('code').value = code;
@@ -101,7 +106,7 @@ function barsOf(T) {
 const house = id => core.house(roll.cfg, id), pct = (v, w) => { const d = Math.round((v / w - 1) * 100); return d === 0 ? 'same' : (d > 0 ? '+' : '−') + Math.abs(d) + '%'; };
 const MAKES = { m: ['Metal made', 1], c: ['Energy turned into metal', 1], s: ['Stores', 1], n: ['Build speed', 1], e: ['Energy made', 1], r: ['Reach', 0], u: ['Reach', 0] };
 function changes(u) {
-  const b = u.b, L = [['Metal', fmt(u.metal), pct(u.metal, b.m), 1], ['Energy', fmt(u.energy), pct(u.energy, b.e || 1), 1]], M = MAKES[b.j];
+  const b = u.b, L = [['Metal', fmt(u.metal), pct(u.metal, core.paced(c, b.m)), 1], ['Energy', fmt(u.energy), pct(u.energy, core.paced(c, b.e || 1)), 1]], M = MAKES[b.j];
   if (M) { const by = M[1] ? u.q : u.rng; L.push([M[0], b.id.endsWith('win') ? (u.q > 100 ? '+' + Math.round(12 * (u.q - 100) / 100) : 'wind') : M[1] ? (b.id.endsWith('tide') || !u.out || b.j === 'm' ? x1(by / 100) : fmt(u.out)) : fmt(u.r), by === 100 ? 'same' : pct(by, 100)]); }
   if (b.j === 'n') L.push(['Reach', Math.round(u.r), pct(u.rng, 100)]);
   if (b.j === 'c') L.push(['Metal for its energy', x1(u.eff / 100), pct(u.eff, 100)]);
@@ -146,7 +151,7 @@ function conTip(el) {
   const k = 'con' + el.dataset.con; if (tipKey === k) return; hideTip(); tipKey = k; el.classList.add('on'); el.setAttribute('aria-describedby', 'tip');
   const [t, l] = el.dataset.con.split('.').map(Number), u = core.builder(roll.cfg, f, t, l, ['arm', 'cor', 'leg'][f]), m = t > 1 ? 2 ** (t - 1) : 1, o = u.own;
   const diff = (v, w) => { const d = Math.round((v / w - 1) * 100); return d === 0 ? 'same' : d > 200 ? x1(v / w) : (d > 0 ? '+' : '−') + Math.abs(d) + '%'; };
-  const rows = [['Build speed', u.wt, diff(u.wt, o.wt * m)], ['Metal', fmt(u.metal), diff(u.metal, o.m * m)], ['Energy', fmt(u.energy), diff(u.energy, o.e * m)], ['Health', fmt(u.hp), diff(u.hp, o.hp * m)], ['Speed', u.sp, diff(u.sp, o.sp)]];
+  const rows = [['Build speed', u.wt, diff(u.wt, o.wt * m)], ['Metal', fmt(u.metal), diff(u.metal, core.paced(c, o.m * m))], ['Energy', fmt(u.energy), diff(u.energy, core.paced(c, o.e * m))], ['Health', fmt(u.hp), diff(u.hp, o.hp * m)], ['Speed', u.sp, diff(u.sp, o.sp)]];
   $('tip').innerHTML = `<h3>${esc(core.conName(u))}</h3><div class="dim">Builds tier ${t + 1} buildings and labs</div><div><b>${esc(u.body.n)} body</b>${u.body === o ? ', the usual one' : ''}</div><div><b>${MV[u.mv]}</b>, ${u.mv === u.body.mv ? 'as normal' : 'used to ' + USED[u.body.mv]}</div>` + (u.pow ? `<div><b>${pw(u)[0]}</b>, ${pw(u)[1]}</div>` : '')
     + `<table>${rows.map(([k, v, d]) => `<tr><th>${k}</th><td>${v}</td><td>${d}</td></tr>`).join('')}</table><div class="dim">${c.seed ? '' : 'Just an example, not a promise. '}Changes are against the normal ${esc(o.n)}${m > 1 ? ' of this tier' : ''}.</div>`;
   place(el);
@@ -157,8 +162,8 @@ function showTip(el) {
   if (tipKey === el.dataset.key) return; hideTip(); tipKey = el.dataset.key; el.classList.add('on'); el.setAttribute('aria-describedby', 'tip');
   const [a, t, l, i] = tipKey.split('.').map(Number), u = roll.factions[a].tiers[t].labs[l].units[i], b = u.body, luck = Math.round((u.L - 1) * 100);
   const diff = (v, w) => { const d = Math.round((v / w - 1) * 100); return d === 0 ? 'same' : d > 200 ? x1(v / w) : (d > 0 ? '+' : '−') + Math.abs(d) + '%'; };
-  const stats = [['Metal', fmt(u.metal), diff(u.metal, b.m)], ['Energy', fmt(u.energy), diff(u.energy, b.e)], ['Health', fmt(u.hp), diff(u.hp, b.hp)], ['Damage a second', u.gun.w === 'Stun' ? 'stuns' : fmt(u.dps), u.gun.w === 'Stun' || b.w === 'Stun' ? '' : diff(u.dps, b.dps)], ['Range', u.gun.w === 'Bomb' ? 'overhead' : u.rng, u.gun.w === 'Bomb' ? '' : diff(u.rng, b.r)], ['Speed', Math.round(u.sp), diff(u.sp, b.sp)]];
-  $('tip').innerHTML = `<h3>${esc(core.name(u))}</h3><div class="dim">Tier ${t + 1}${u.gun.aa ? ', shoots only aircraft' : ''}</div><div><b>${esc(b.n)} body</b>, ${u.k === 100 ? 'as strong as usual' : x1(u.k / 100) + ' its usual strength and price'}</div><div><b>${u.gun.w} weapon</b>, ${u.gun === b ? 'its own' : 'taken from ' + esc(u.gun.n)}</div><div><b>${MV[u.mv]}</b>, ${u.mv === b.mv ? 'as normal' : 'used to ' + USED[b.mv]}</div>`
+  const stats = [['Metal', fmt(u.metal), diff(u.metal, core.paced(c, b.m))], ['Energy', fmt(u.energy), diff(u.energy, core.paced(c, b.e))], ['Health', fmt(u.hp), diff(u.hp, b.hp)], ['Damage a second', u.gun.w === 'Stun' ? 'stuns' : fmt(u.dps), u.gun.w === 'Stun' || b.w === 'Stun' ? '' : diff(u.dps, b.dps)], ['Range', u.gun.w === 'Bomb' ? 'overhead' : u.rng, u.gun.w === 'Bomb' ? '' : diff(u.rng, b.r)], ['Speed', Math.round(u.sp), diff(u.sp, b.sp)]];
+  $('tip').innerHTML = `<h3>${esc(core.name(u))}</h3><div class="dim">Tier ${t + 1}${u.gun.aa ? ', shoots only aircraft' : ''}</div><div><b>${esc(b.n)} body</b>, ${u.k === 100 ? 'at its usual price level' : 'made ' + x1(u.k / 100) + ' as dear as usual'}</div><div><b>${u.gun.w} weapon</b>, ${u.gun === b ? 'its own' : 'taken from ' + esc(u.gun.n)}</div><div><b>${MV[u.mv]}</b>, ${u.mv === b.mv ? 'as normal' : 'used to ' + USED[b.mv]}</div>`
     + (u.pow ? `<div><b>${pw(u)[0]}</b>, ${pw(u)[1]}</div>` : '') + `<div><b>${luck > 0 ? '+' : ''}${luck}% strength</b>, ${Math.abs(luck) < 4 ? 'average for its tier' : luck > 0 ? 'strong for its tier' : 'weak for its tier'}</div>`
     + `<table>${stats.map(([k, v, d]) => `<tr><th>${k}</th><td>${v}</td><td>${d}</td></tr>`).join('')}</table><div class="dim">${c.seed ? '' : 'Just an example, not a promise. '}Changes are against the normal ${esc(b.n)}.</div>`;
   place(el);
